@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
@@ -27,6 +27,11 @@ import { PublicDeveloperProfilePage } from '@/pages/PublicDeveloperProfilePage'
 import { PublicQuestionnairePage } from '@/pages/PublicQuestionnairePage'
 import { ClientBriefReviewPage } from '@/pages/ClientBriefReviewPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+
+function LegacyProfileRedirect() {
+  const { handle } = useParams()
+  return <Navigate to={`/p/${handle ?? ''}`} replace />
+}
 
 export default function App() {
   return (
@@ -61,9 +66,10 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* Public developer profile */}
+          {/* Permanent public developer profile & client intake portal */}
           <Route element={<PublicProfileLayout />}>
-            <Route path="/u/:handle" element={<PublicDeveloperProfilePage />} />
+            <Route path="/p/:username" element={<PublicDeveloperProfilePage />} />
+            <Route path="/u/:handle" element={<LegacyProfileRedirect />} />
           </Route>
 
           {/* Public client questionnaire */}
