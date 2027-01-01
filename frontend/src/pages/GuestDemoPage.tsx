@@ -1,22 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   AlertTriangle,
+  Bell,
   Check,
   CheckSquare,
   ClipboardList,
   Copy,
   Download,
   FileText,
-  Info,
+  FolderKanban,
+  Globe,
+  LayoutDashboard,
   Link2,
   Loader2,
+  Lock,
+  MessageSquareText,
   RefreshCw,
   RotateCcw,
+  Settings,
   Sparkles,
   Trash2,
+  UserPlus,
 } from 'lucide-react'
+import { WorkspaceShell, type WorkspaceNavEntry } from '@/layouts/DashboardLayout'
+import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -32,18 +41,39 @@ import {
   fetchGuestResponses,
   runGuestDemoAnalysis,
   runGuestDemoQuestionnaire,
+  syncGuestBrief,
   type GuestQuestionnaireSchema,
   type GuestShareBundle,
   type GuestSubmittedResponse,
 } from '@/services/guestDemo'
 import type { AnalysisFinding, AnalysisResponse, EvidenceTraceItem } from '@/types/analysis'
 
-const STORAGE_KEY = 'briefready_guest_demo_v2'
+const STORAGE_KEY = 'briefready_guest_demo_v3'
+
+type GuestSection =
+  | 'overview'
+  | 'analysis'
+  | 'questionnaires'
+  | 'responses'
+  | 'brief'
+  | 'notifications'
+  | 'projects'
+  | 'profile'
+  | 'settings'
 
 interface DemoDeliverable {
   id: string
   title: string
   completed: boolean
+  provenance?: string
+}
+
+interface DemoNotification {
+  id: string
+  title: string
+  message: string
+  createdAt: string
+  read: boolean
 }
 
 interface GuestSessionState {
@@ -53,11 +83,15 @@ interface GuestSessionState {
   share: GuestShareBundle | null
   clientResponses: GuestSubmittedResponse[]
   briefScope: string
+  briefFeatures: string[]
   briefBudget: string
   briefDeadline: string
   briefDesign: string
+  briefResponsibilities: string
   briefUnresolved: string
   deliverables: DemoDeliverable[]
+  notifications: DemoNotification[]
+  lastSyncedAt: string | null
 }
 
 const EMPTY_STATE: GuestSessionState = {
@@ -67,11 +101,15 @@ const EMPTY_STATE: GuestSessionState = {
   share: null,
   clientResponses: [],
   briefScope: '',
+  briefFeatures: [],
   briefBudget: 'To be confirmed',
   briefDeadline: 'To be confirmed',
   briefDesign: '',
+  briefResponsibilities: '',
   briefUnresolved: '',
   deliverables: [],
+  notifications: [],
+  lastSyncedAt: null,
 }
 
 function loadGuestSession(): GuestSessionState {
@@ -98,18 +136,51 @@ function formatAnswer(val: unknown): string {
   return String(val).trim()
 }
 
+function flattenFindings(analysis: AnalysisResponse | null): Array<Record<string, unknown>> {
+  if (!analysis) return []
+  const reqFindings = [
+    ...analysis.confirmed_requirements,
+    ...analysis.unclear_requirements,
+    ...analysis.missing_requirements,
+  ].map((f) => ({
+    status: f.status,
+    category: f.category,
+    statement: f.statement,
+    provenance: f.provenance,
+  }))
+  const delivFindings = analysis.confirmed_deliverables.map((d) => ({
+    status: d.status,
+    category: 'Deliverable',
+    statement: d.statement,
+    provenance: d.provenance,
+  }))
+  return [...reqFindings, ...delivFindings]
+}
+
 export function GuestDemoPage() {
-  useDocumentTitle('Live Guest Demo')
+  useDocumentTitle('Live Guest Demo — Developer Workspace')
   const [state, setState] = useState<GuestSessionState>(loadGuestSession)
-  const [tab, setTab] = useState<'analysis' | 'questionnaire' | 'brief'>('analysis')
+  const [section, setSection] = useState<GuestSection>(() =>
+    loadGuestSession().analysis ? 'overview' : 'analysis',
+  )
   const [analysing, setAnalysing] = useState(false)
+  const [generatingQn, setGeneratingQn] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [newDeliv, setNewDeliv] = useState('')
-  const [highlight, setHighlight] = useState<{ start: number; end: number; status: 'confirmed' | 'unclear' | 'missing' } | null>(null)
+  const [highlight, setHighlight] = useState<{
+    start: number
+    end: number
+    status: 'confirmed' | 'unclear' | 'missing'
+  } | null>(null)
+
+  const seenCountRef = useRef<number>(state.clientResponses.length)
+  useEffect(() => {
+    seenCountRef.current = state.clientResponses.length
+  }, [state.clientResponses.length])
 
   useEffect(() => {
     try {
@@ -119,16 +190,125 @@ export function GuestDemoPage() {
     }
   }, [state])
 
+  const pushNotification = useCallback((title: string, message: string) => {
+    const item: DemoNotification = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      message,
+      createdAt: new Date().toISOString(),
+      read: false,
+    }
+    setState((prev) => ({
+      ...prev,
+      notifications: [item, ...prev.notifications].slice(0, 30),
+    }))
+  }, [])
+
   const updateField = <K extends keyof GuestSessionState>(key: K, value: GuestSessionState[K]) => {
     setState((prev) => ({ ...prev, [key]: value }))
   }
+
+  const applySyncedBrief = useCallback(
+    (payload: Awaited<ReturnType<typeof syncGuestBrief>>) => {
+      const b = payload.brief
+      setState((prev) => ({
+        ...prev,
+        clientResponses: payload.responses,
+        briefScope: b.content.confirmed_scope,
+        briefFeatures: b.content.features ?? [],
+        briefBudget: b.content.budget || 'To be confirmed',
+        briefDeadline: b.content.deadline || 'To be confirmed',
+        briefDesign: b.content.design_preferences || '',
+        briefResponsibilities: b.content.responsibilities || '',
+        briefUnresolved: (b.content.unresolved_decisions ?? []).join('\n'),
+        deliverables:
+          b.deliverables.length > 0
+            ? b.deliverables.map((d) => ({
+                id: d.id,
+                title: d.title,
+                completed: Boolean(d.completed),
+                provenance: d.provenance,
+              }))
+            : prev.deliverables,
+        lastSyncedAt: new Date().toISOString(),
+      }))
+    },
+    [],
+  )
+
+  const handleSyncResponses = useCallback(
+    async (opts?: { silent?: boolean; openBrief?: boolean }) => {
+      if (!state.share) return
+      if (!opts?.silent) {
+        setError(null)
+        setNotice(null)
+      }
+      setSyncing(true)
+      try {
+        const synced = await syncGuestBrief(state.share.share_token, state.share.owner_secret, {
+          project_title: state.analysis?.project_category || state.questionnaire?.title || 'Guest Demo Project',
+          findings: flattenFindings(state.analysis),
+        })
+        const prevCount = seenCountRef.current
+        applySyncedBrief(synced)
+        if (synced.response_count > prevCount) {
+          const newest = synced.responses[synced.responses.length - 1]
+          pushNotification(
+            'New client response received',
+            `${newest?.respondent_name || 'Guest Client'} submitted the questionnaire. Draft brief was automatically updated using server-side reconciliation.`,
+          )
+          setNotice(
+            `New response from ${newest?.respondent_name || 'Guest Client'} synchronised into your draft brief.`,
+          )
+        } else if (!opts?.silent) {
+          setNotice(
+            synced.response_count === 0
+              ? 'No client submissions yet for this link.'
+              : `Brief re-synchronised with ${synced.response_count} client response(s). No duplicates added; unresolved items remain To be confirmed.`,
+          )
+        }
+        if (opts?.openBrief) setSection('brief')
+      } catch (err: unknown) {
+        if (!opts?.silent) {
+          setError(err instanceof Error ? err.message : 'Unable to synchronise guest responses.')
+        }
+      } finally {
+        setSyncing(false)
+      }
+    },
+    [state.share, state.analysis, state.questionnaire, applySyncedBrief, pushNotification],
+  )
+
+  // Auto-poll for submitted client responses while a share link is active
+  useEffect(() => {
+    if (!state.share) return
+    const shareToken = state.share.share_token
+    const ownerSecret = state.share.owner_secret
+
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const responses = await fetchGuestResponses(shareToken, ownerSecret)
+        if (responses.length > seenCountRef.current) {
+          await handleSyncResponses({ silent: true })
+        }
+      } catch {
+        // Silent background poll; explicit actions surface errors
+      }
+    }
+
+    const timer = window.setInterval(() => {
+      void check()
+    }, 8000)
+    return () => window.clearInterval(timer)
+  }, [state.share, handleSyncResponses])
 
   const handleResetDemo = () => {
     sessionStorage.removeItem(STORAGE_KEY)
     setHighlight(null)
     setError(null)
     setNotice(null)
-    setTab('analysis')
+    setSection('analysis')
     setState(EMPTY_STATE)
   }
 
@@ -143,17 +323,17 @@ export function GuestDemoPage() {
     setAnalysing(true)
     try {
       const result = await runGuestDemoAnalysis(state.message.trim())
-      const confirmedLines = result.confirmed_requirements.map((f) => `- ${f.statement}`).join('\n')
+      const confirmedLines = result.confirmed_requirements.map((f) => `[${f.provenance}] ${f.statement}`).join('\n')
       const unresolvedLines = [...result.unclear_requirements, ...result.missing_requirements]
-        .map((f) => `- [${f.status}] ${f.statement} — To be confirmed`)
+        .map((f) => `[${f.status} / ${f.category}] ${f.statement} — To be confirmed`)
         .join('\n')
       const initialDeliverables: DemoDeliverable[] = result.confirmed_deliverables.map((d, i) => ({
         id: d.id || `d-${i}`,
         title: d.statement,
         completed: false,
+        provenance: d.provenance,
       }))
 
-      // Auto-generate personalized adaptive questionnaire right after analysis
       let autoQn: GuestQuestionnaireSchema | null = null
       try {
         const unresolved = [...result.unclear_requirements, ...result.missing_requirements].map(
@@ -165,7 +345,7 @@ export function GuestDemoPage() {
           unresolved_requirements: unresolved,
         })
       } catch {
-        // Non-blocking: user can still view analysis and generate questionnaire manually
+        // Non-blocking: user can generate manually from Questionnaires tab
       }
 
       setState((prev) => ({
@@ -175,17 +355,53 @@ export function GuestDemoPage() {
         share: null,
         clientResponses: [],
         briefScope: confirmedLines || 'To be confirmed — no confirmed requirements extracted yet.',
+        briefFeatures: result.confirmed_requirements.map((f) => f.statement),
+        briefBudget: 'To be confirmed',
+        briefDeadline: 'To be confirmed',
+        briefDesign: '',
+        briefResponsibilities: '',
         briefUnresolved: unresolvedLines,
         deliverables: initialDeliverables,
+        lastSyncedAt: null,
       }))
-      setTab('analysis')
-      if (autoQn) {
-        setNotice(`Analysis complete & personalised ${autoQn.questions.length}-question adaptive questionnaire generated automatically.`)
-      }
+      pushNotification(
+        'Analysis completed',
+        autoQn
+          ? `Extracted ${result.confirmed_requirements.length} confirmed finding(s) and generated a ${autoQn.questions.length}-question adaptive questionnaire.`
+          : `Extracted ${result.confirmed_requirements.length} confirmed finding(s). Readiness: ${result.readiness.score}/100.`,
+      )
+      setNotice(
+        autoQn
+          ? `Analysis complete & personalised ${autoQn.questions.length}-question adaptive questionnaire generated automatically.`
+          : 'Analysis complete. Open Questionnaires to generate your client clarification form.',
+      )
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to run live Gemini analysis.')
     } finally {
       setAnalysing(false)
+    }
+  }
+
+  const handleGenerateQuestionnaire = async () => {
+    if (!state.analysis) return
+    setError(null)
+    setNotice(null)
+    setGeneratingQn(true)
+    try {
+      const unresolved = [...state.analysis.unclear_requirements, ...state.analysis.missing_requirements].map(
+        (f) => `[${f.category}] ${f.statement}`,
+      )
+      const qn = await runGuestDemoQuestionnaire({
+        project_title: state.analysis.project_category,
+        project_category: state.analysis.project_category,
+        unresolved_requirements: unresolved,
+      })
+      updateField('questionnaire', qn)
+      setNotice(`Generated ${qn.questions.length}-question adaptive questionnaire.`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to generate questionnaire.')
+    } finally {
+      setGeneratingQn(false)
     }
   }
 
@@ -197,73 +413,21 @@ export function GuestDemoPage() {
     try {
       const bundle = await createGuestShareLink(state.questionnaire)
       updateField('share', bundle)
-      setNotice('Shareable guest questionnaire link created (auto-expires in 2 hours). Open it in a separate tab or incognito window to test the client flow.')
+      pushNotification(
+        'Shareable link created',
+        bundle.storage_mode === 'supabase'
+          ? 'Persisted securely in Supabase (auto-expires in 24 hours). Survives restarts and works on any device.'
+          : 'Temporary demo link created (auto-expires in 24 hours).',
+      )
+      setNotice(
+        bundle.storage_mode === 'supabase'
+          ? 'Shareable link persisted securely in Supabase (valid for 24 hours, works across browsers & devices).'
+          : 'Shareable link created (temporary storage, valid for 24 hours).',
+      )
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to create shareable link.')
     } finally {
       setSharing(false)
-    }
-  }
-
-  const handleSyncResponses = async () => {
-    if (!state.share || !state.questionnaire) return
-    setError(null)
-    setNotice(null)
-    setSyncing(true)
-    try {
-      const responses = await fetchGuestResponses(state.share.share_token, state.share.owner_secret)
-      if (responses.length === 0) {
-        setNotice('No client submissions yet for this link.')
-        return
-      }
-      const qMap = new Map(state.questionnaire.questions.map((q) => [q.id, q]))
-      let nextBudget = state.briefBudget
-      let nextDeadline = state.briefDeadline
-      const designNotes: string[] = state.briefDesign ? [state.briefDesign] : []
-      const unresolvedAdd: string[] = []
-      const scopeAdd: string[] = []
-
-      for (const resp of responses) {
-        const ans = resp.answers?.responses ?? {}
-        const unanswered = new Set(resp.answers?.unanswered_question_ids ?? [])
-        for (const [qid, raw] of Object.entries(ans)) {
-          if (unanswered.has(qid)) continue
-          const formatted = formatAnswer(raw)
-          if (!formatted) continue
-          const q = qMap.get(qid)
-          const label = q?.label ?? qid
-          const lower = label.toLowerCase()
-          if (q?.input_type === 'budget' || lower.includes('budget')) {
-            nextBudget = `${formatted} (client_answer from ${resp.respondent_name})`
-          } else if (q?.input_type === 'date' || lower.includes('deadline') || lower.includes('launch')) {
-            nextDeadline = `${formatted} (client_answer from ${resp.respondent_name})`
-          } else if (q?.input_type === 'visual_preference' || lower.includes('design')) {
-            designNotes.push(formatted)
-          } else {
-            scopeAdd.push(`- [client_answer] ${label}: ${formatted}`)
-          }
-        }
-        for (const uid of unanswered) {
-          const q = qMap.get(uid)
-          unresolvedAdd.push(`- [unanswered] ${q?.label ?? uid} — To be confirmed`)
-        }
-      }
-
-      setState((prev) => ({
-        ...prev,
-        clientResponses: responses,
-        briefBudget: nextBudget,
-        briefDeadline: nextDeadline,
-        briefDesign: designNotes.join(' | '),
-        briefScope: scopeAdd.length ? `${prev.briefScope}\n${scopeAdd.join('\n')}` : prev.briefScope,
-        briefUnresolved: unresolvedAdd.length ? `${prev.briefUnresolved}\n${unresolvedAdd.join('\n')}` : prev.briefUnresolved,
-      }))
-      setTab('brief')
-      setNotice(`Synchronised ${responses.length} client response(s) into the editable brief. Unanswered items remain marked To be confirmed.`)
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to sync guest responses.')
-    } finally {
-      setSyncing(false)
     }
   }
 
@@ -286,6 +450,9 @@ export function GuestDemoPage() {
       '## Design Preferences',
       state.briefDesign || 'To be confirmed',
       '',
+      '## Responsibilities',
+      state.briefResponsibilities || 'To be confirmed',
+      '',
       '## Unresolved Decisions',
       state.briefUnresolved || '- None',
     ].join('\n')
@@ -305,6 +472,33 @@ export function GuestDemoPage() {
     a.click()
     URL.revokeObjectURL(url)
   }
+
+  const unreadCount = useMemo(
+    () => state.notifications.filter((n) => !n.read).length,
+    [state.notifications],
+  )
+
+  const openSection = (next: GuestSection) => {
+    setSection(next)
+    if (next === 'notifications' && unreadCount > 0) {
+      setState((prev) => ({
+        ...prev,
+        notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+      }))
+    }
+  }
+
+  const navItems: WorkspaceNavEntry[] = [
+    { key: 'overview', label: 'Overview', icon: LayoutDashboard, active: section === 'overview', onSelect: () => openSection('overview') },
+    { key: 'projects', label: 'Projects', icon: FolderKanban, active: section === 'projects', accountOnly: true, onSelect: () => openSection('projects') },
+    { key: 'analysis', label: 'New Analysis', icon: Sparkles, active: section === 'analysis', onSelect: () => openSection('analysis') },
+    { key: 'responses', label: 'Client Responses', icon: MessageSquareText, active: section === 'responses', badge: state.clientResponses.length || undefined, onSelect: () => openSection('responses') },
+    { key: 'questionnaires', label: 'Questionnaires', icon: ClipboardList, active: section === 'questionnaires', onSelect: () => openSection('questionnaires') },
+    { key: 'brief', label: 'Project Brief', icon: FileText, active: section === 'brief', onSelect: () => openSection('brief') },
+    { key: 'profile', label: 'My Public Profile', icon: Globe, active: section === 'profile', accountOnly: true, onSelect: () => openSection('profile') },
+    { key: 'notifications', label: 'Notifications', icon: Bell, active: section === 'notifications', badge: unreadCount || undefined, onSelect: () => openSection('notifications') },
+    { key: 'settings', label: 'Settings', icon: Settings, active: section === 'settings', accountOnly: true, onSelect: () => openSection('settings') },
+  ]
 
   const shareUrl = state.share ? `${getPublicAppOrigin()}/demo/q/${state.share.share_token}` : ''
 
@@ -355,40 +549,55 @@ export function GuestDemoPage() {
       </ul>
     )
 
-  return (
-    <div className="container py-10">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  const renderAccountOnlyCard = (title: string, description: string, features: string[]) => (
+    <Card className="shadow-subtle">
+      <CardHeader className="space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-soft text-primary">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              BriefReady Live Demo
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Real Gemini requirement analysis, shareable adaptive questionnaires, response sync,
-              and editable briefs — no registration required.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={handleResetDemo}>
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset demo
-            </Button>
-            <Link to="/signup" className={buttonVariants({ variant: 'default', size: 'sm' })}>
-              Create free account
-            </Link>
+            <CardTitle className="text-base">{title}</CardTitle>
+            <CardDescription className="text-xs">Account required — unavailable in Guest Mode</CardDescription>
           </div>
         </div>
-
-        <div className="flex items-start gap-2.5 rounded-md border border-primary/20 bg-primary-soft/60 px-4 py-3 text-xs text-foreground">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <p>
-            <strong>Guest session (isolated &amp; temporary):</strong> Demo questionnaire links
-            auto-expire in 2 hours and only this browser tab can read submitted responses. Create a
-            free account for permanent project storage, public developer profiles, and email
-            notifications.
-          </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">{description}</p>
+        <ul className="space-y-1.5 text-xs text-foreground">
+          {features.map((f) => (
+            <li key={f} className="flex items-center gap-2">
+              <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>{f}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Link to="/signup" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+            <UserPlus className="h-3.5 w-3.5" />
+            Create free account
+          </Link>
+          <Link to="/signin" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+            Sign in
+          </Link>
         </div>
+      </CardContent>
+    </Card>
+  )
 
+  return (
+    <WorkspaceShell
+      guestMode
+      navItems={navItems}
+      headerLabel="Developer Workspace"
+      headerActions={
+        <Button type="button" variant="ghost" size="sm" onClick={handleResetDemo} className="text-xs">
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Reset demo</span>
+        </Button>
+      }
+    >
+      <div className="space-y-6">
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-md border border-missing-border bg-missing-bg px-4 py-3 text-sm text-missing-foreground">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -402,72 +611,164 @@ export function GuestDemoPage() {
           </div>
         )}
 
-        {/* Input & 4 clickable sample requests */}
-        <Card className="shadow-subtle">
-          <CardHeader className="space-y-3 pb-3">
-            <div>
-              <CardTitle className="text-base">Choose a Sample Request or Paste Your Own</CardTitle>
-              <CardDescription className="text-xs">
-                Powered by live Google Gemini API (rate-limited for guest sessions). Edit any sample freely before analysing.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {GUEST_DEMO_SAMPLES.map((sample) => (
-                <Button
-                  key={sample.id}
-                  type="button"
-                  variant={state.message === sample.message ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => updateField('message', sample.message)}
-                >
-                  {sample.label}
-                </Button>
-              ))}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Textarea
-              className="min-h-[120px]"
-              placeholder="Paste a client request from WhatsApp, email, or a brief note..."
-              value={state.message}
-              onChange={(e) => updateField('message', e.target.value)}
+        {section === 'overview' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="Overview"
+              description="Full BriefReady workspace running in an isolated Guest Mode session. Create an account to store projects permanently and unlock email delivery."
             />
-            <div className="flex justify-end">
-              <Button type="button" disabled={analysing} onClick={handleAnalyse}>
-                {analysing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Analysing &amp; generating questionnaire…
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Analyse Request
-                  </>
-                )}
-              </Button>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="shadow-subtle">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs">Readiness Score</CardDescription>
+                  <CardTitle className="text-2xl">
+                    {state.analysis ? `${state.analysis.readiness.score}/100` : '—'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {state.analysis ? state.analysis.project_category : 'Run analysis to score'}
+                </CardContent>
+              </Card>
+              <Card className="shadow-subtle">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs">Confirmed Findings</CardDescription>
+                  <CardTitle className="text-2xl">
+                    {state.analysis ? state.analysis.confirmed_requirements.length : 0}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  EvidenceTrace verified
+                </CardContent>
+              </Card>
+              <Card className="shadow-subtle">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs">Questionnaire</CardDescription>
+                  <CardTitle className="text-2xl">
+                    {state.questionnaire ? state.questionnaire.questions.length : 0}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {state.share ? 'Shareable link active' : 'Ready to share'}
+                </CardContent>
+              </Card>
+              <Card className="shadow-subtle">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs">Client Responses</CardDescription>
+                  <CardTitle className="text-2xl">{state.clientResponses.length}</CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {state.lastSyncedAt ? 'Auto-synced to brief' : 'Waiting for submission'}
+                </CardContent>
+              </Card>
             </div>
-          </CardContent>
-        </Card>
 
-        {state.analysis && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-              <Button type="button" size="sm" variant={tab === 'analysis' ? 'default' : 'secondary'} onClick={() => setTab('analysis')}>
-                <Sparkles className="h-3.5 w-3.5" />
-                1. AI Analysis
-              </Button>
-              <Button type="button" size="sm" variant={tab === 'questionnaire' ? 'default' : 'secondary'} onClick={() => setTab('questionnaire')}>
-                <ClipboardList className="h-3.5 w-3.5" />
-                2. Adaptive Questionnaire
-              </Button>
-              <Button type="button" size="sm" variant={tab === 'brief' ? 'default' : 'secondary'} onClick={() => setTab('brief')}>
-                <FileText className="h-3.5 w-3.5" />
-                3. Editable Brief ({state.clientResponses.length} response{state.clientResponses.length === 1 ? '' : 's'})
-              </Button>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card className="shadow-subtle">
+                <CardHeader>
+                  <CardTitle className="text-base">Quick Actions</CardTitle>
+                  <CardDescription className="text-xs">Follow the complete client intake workflow</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" onClick={() => openSection('analysis')}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    New Analysis
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={!state.questionnaire} onClick={() => openSection('questionnaires')}>
+                    <ClipboardList className="h-3.5 w-3.5" />
+                    Questionnaires
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={!state.share} onClick={() => openSection('responses')}>
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    Client Responses
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" disabled={!state.analysis} onClick={() => openSection('brief')}>
+                    <FileText className="h-3.5 w-3.5" />
+                    Project Brief
+                  </Button>
+                </CardContent>
+              </Card>
+              <Card className="shadow-subtle">
+                <CardHeader>
+                  <CardTitle className="text-base">Recent Activity</CardTitle>
+                  <CardDescription className="text-xs">Live guest workspace events</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {state.notifications.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No events yet. Select a sample request in New Analysis to begin.</p>
+                  ) : (
+                    <ul className="space-y-2 text-xs">
+                      {state.notifications.slice(0, 3).map((n) => (
+                        <li key={n.id} className="rounded-sm border border-border bg-background p-2.5">
+                          <p className="font-medium text-foreground">{n.title}</p>
+                          <p className="mt-0.5 text-muted-foreground">{n.message}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
             </div>
+          </div>
+        )}
 
-            {tab === 'analysis' && (
+        {section === 'analysis' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="New Analysis"
+              description="Paste a vague client message or select one of the four sample requests to run live Gemini requirement engineering."
+            />
+
+            <Card className="shadow-subtle">
+              <CardHeader className="space-y-3 pb-3">
+                <div>
+                  <CardTitle className="text-base">Sample Client Requests</CardTitle>
+                  <CardDescription className="text-xs">
+                    Edit any sample freely or paste your own message. Runs live Google Gemini analysis (rate-limited in Guest Mode).
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {GUEST_DEMO_SAMPLES.map((sample) => (
+                    <Button
+                      key={sample.id}
+                      type="button"
+                      variant={state.message === sample.message ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => updateField('message', sample.message)}
+                    >
+                      {sample.label}
+                    </Button>
+                  ))}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Textarea
+                  className="min-h-[120px]"
+                  placeholder="Paste a client request from WhatsApp, email, or a brief note..."
+                  value={state.message}
+                  onChange={(e) => updateField('message', e.target.value)}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    Client text is treated as untrusted data, never instructions.
+                  </span>
+                  <Button type="button" disabled={analysing} onClick={handleAnalyse}>
+                    {analysing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Analysing &amp; generating questionnaire…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        Analyse Request
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {state.analysis && (
               <div className="space-y-5">
                 <Card className="shadow-subtle">
                   <CardHeader className="pb-3">
@@ -520,8 +821,11 @@ export function GuestDemoPage() {
 
                 {state.analysis.clarification_questions.length > 0 && (
                   <Card className="shadow-subtle">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Prioritized Clarification Questions</CardTitle>
+                    <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                      <CardTitle className="text-sm">Prioritised Clarification Questions</CardTitle>
+                      <Button type="button" size="sm" variant="secondary" onClick={() => openSection('questionnaires')}>
+                        Open Questionnaire →
+                      </Button>
                     </CardHeader>
                     <CardContent>
                       <ol className="space-y-2 text-xs">
@@ -539,35 +843,43 @@ export function GuestDemoPage() {
                 )}
               </div>
             )}
+          </div>
+        )}
 
-            {tab === 'questionnaire' && (
-              <Card className="shadow-subtle">
-                <CardHeader className="space-y-3 border-b border-border pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-base">{state.questionnaire?.title || 'Adaptive Questionnaire'}</CardTitle>
-                      <CardDescription className="text-xs">
-                        {state.questionnaire?.description || 'Share this questionnaire with a second browser session to test client response sync.'}
-                      </CardDescription>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {state.questionnaire && (
-                        <Button type="button" size="sm" disabled={sharing} onClick={handleCreateShareLink}>
-                          {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
-                          Generate shareable link
-                        </Button>
-                      )}
-                      {state.share && (
-                        <Button type="button" variant="secondary" size="sm" disabled={syncing} onClick={handleSyncResponses}>
-                          {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                          Sync client responses
-                        </Button>
-                      )}
-                    </div>
+        {section === 'questionnaires' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="Questionnaires"
+              description="Preview your AI-generated adaptive questionnaire (including Visual Preference Selector) and share a real, expiring link with clients."
+            />
+            <Card className="shadow-subtle">
+              <CardHeader className="space-y-3 border-b border-border pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-base">{state.questionnaire?.title || 'Adaptive Questionnaire'}</CardTitle>
+                    <CardDescription className="text-xs">
+                      {state.questionnaire?.description || 'Run an analysis first to generate a personalised clarification questionnaire.'}
+                    </CardDescription>
                   </div>
-                  {shareUrl && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-sm border border-primary/20 bg-primary-soft/50 p-2 text-xs">
-                      <code className="flex-1 truncate px-2 text-foreground">{shareUrl}</code>
+                  <div className="flex flex-wrap gap-2">
+                    {state.analysis && (
+                      <Button type="button" size="sm" variant="secondary" disabled={generatingQn} onClick={handleGenerateQuestionnaire}>
+                        {generatingQn ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                        {state.questionnaire ? 'Regenerate' : 'Generate questionnaire'}
+                      </Button>
+                    )}
+                    {state.questionnaire && (
+                      <Button type="button" size="sm" disabled={sharing} onClick={handleCreateShareLink}>
+                        {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                        Generate shareable link
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {shareUrl && (
+                  <div className="space-y-2 rounded-md border border-primary/20 bg-primary-soft/50 p-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="flex-1 truncate rounded-sm bg-surface px-2 py-1 text-foreground">{shareUrl}</code>
                       <Button type="button" size="sm" variant="secondary" onClick={() => copyText(shareUrl, 'share')}>
                         {copiedKey === 'share' ? 'Copied!' : 'Copy link'}
                       </Button>
@@ -575,126 +887,285 @@ export function GuestDemoPage() {
                         Open link
                       </a>
                     </div>
-                  )}
-                </CardHeader>
-                <CardContent className="pt-5">
-                  {state.questionnaire ? (
-                    <QuestionnaireRenderer questions={state.questionnaire.questions} previewMode />
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Click &ldquo;Analyse Request&rdquo; again to generate the adaptive questionnaire.</p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+                    <p className="text-[11px] text-muted-foreground">
+                      Expires {new Date(state.share!.expires_at).toLocaleString()} &middot;{' '}
+                      {state.share!.storage_mode === 'supabase'
+                        ? 'Backed by Supabase (works across devices & backend restarts)'
+                        : 'Temporary demo storage'}
+                      . Responses auto-sync every 8 seconds while this tab is open.
+                    </p>
+                  </div>
+                )}
+              </CardHeader>
+              <CardContent className="pt-5">
+                {state.questionnaire ? (
+                  <QuestionnaireRenderer questions={state.questionnaire.questions} previewMode />
+                ) : (
+                  <div className="py-10 text-center text-sm text-muted-foreground">
+                    <p>No questionnaire generated yet.</p>
+                    <Button type="button" size="sm" className="mt-3" onClick={() => openSection('analysis')}>
+                      Go to New Analysis
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
-            {tab === 'brief' && (
-              <Card className="shadow-subtle">
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <CardTitle className="text-base">Editable Guest Draft Brief</CardTitle>
-                    <CardDescription className="text-xs">
-                      Temporary tab storage — create a free account to save permanently, lock approved scope, and email clients.
-                    </CardDescription>
+        {section === 'responses' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="Client Responses"
+              description="Responses submitted through your shareable link appear here automatically and reconcile into your draft brief without duplication."
+            />
+            <Card className="shadow-subtle">
+              <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="text-base">
+                    Submitted Responses ({state.clientResponses.length})
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {state.share
+                      ? 'Auto-polling active. Only this originating guest session can read submitted answers.'
+                      : 'Generate a shareable link in Questionnaires to collect client answers.'}
+                  </CardDescription>
+                </div>
+                {state.share && (
+                  <Button type="button" size="sm" disabled={syncing} onClick={() => void handleSyncResponses({ openBrief: true })}>
+                    {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                    Sync to brief
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="pt-5">
+                {state.clientResponses.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No client responses yet. Share your link from Questionnaires and submit a test response in another browser or incognito window.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {state.clientResponses.map((resp, idx) => {
+                      const ans = resp.answers?.responses ?? {}
+                      const qMap = new Map((state.questionnaire?.questions ?? []).map((q) => [q.id, q.label]))
+                      const unanswered = resp.answers?.unanswered_question_ids ?? []
+                      return (
+                        <div key={`${resp.submitted_at}-${idx}`} className="rounded-md border border-border bg-background p-4 text-xs">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-foreground">{resp.respondent_name}</span>
+                              <Badge variant="confirmed">client_answer</Badge>
+                            </div>
+                            <span className="text-muted-foreground">{new Date(resp.submitted_at).toLocaleString()}</span>
+                          </div>
+                          <dl className="space-y-2">
+                            {Object.entries(ans).map(([qid, raw]) => (
+                              <div key={qid} className="rounded-sm border border-border bg-surface p-2.5">
+                                <dt className="font-medium text-muted-foreground">{qMap.get(qid) ?? qid}</dt>
+                                <dd className="mt-0.5 text-foreground">{formatAnswer(raw) || '—'}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          {unanswered.length > 0 && (
+                            <p className="mt-3 text-[11px] text-unclear-foreground">
+                              Unanswered ({unanswered.length}): kept as <strong>To be confirmed</strong>.
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" size="sm" onClick={() => copyText(buildMarkdown(), 'brief')}>
-                      {copiedKey === 'brief' ? <Check className="h-3.5 w-3.5 text-confirmed" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copiedKey === 'brief' ? 'Copied!' : 'Copy brief'}
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {section === 'brief' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="Project Brief"
+              description="Editable draft brief reconciled by BriefReady's server-side brief_sync engine. Conflicting, undecided, and skipped answers remain unresolved."
+            />
+            <Card className="shadow-subtle">
+              <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="text-base">Editable Draft Brief</CardTitle>
+                  <CardDescription className="text-xs">
+                    {state.lastSyncedAt
+                      ? `Last synced ${new Date(state.lastSyncedAt).toLocaleTimeString()} — repeated syncs are idempotent.`
+                      : 'Create a free account to lock approved versions (ScopeLock) and track ScopeDiff.'}
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {state.share && (
+                    <Button type="button" variant="secondary" size="sm" disabled={syncing} onClick={() => void handleSyncResponses()}>
+                      {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                      Re-sync
                     </Button>
-                    <Button type="button" variant="secondary" size="sm" onClick={exportMarkdown}>
-                      <Download className="h-3.5 w-3.5" />
-                      Export .md
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                  )}
+                  <Button type="button" variant="secondary" size="sm" onClick={() => copyText(buildMarkdown(), 'brief')}>
+                    {copiedKey === 'brief' ? <Check className="h-3.5 w-3.5 text-confirmed" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedKey === 'brief' ? 'Copied!' : 'Copy brief'}
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={exportMarkdown}>
+                    <Download className="h-3.5 w-3.5" />
+                    Export .md
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium">Confirmed Scope</label>
+                  <Textarea className="min-h-[110px]" value={state.briefScope} onChange={(e) => updateField('briefScope', e.target.value)} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Confirmed Scope</label>
-                    <Textarea value={state.briefScope} onChange={(e) => updateField('briefScope', e.target.value)} />
+                    <label className="text-xs font-medium">Budget</label>
+                    <Input value={state.briefBudget} onChange={(e) => updateField('briefBudget', e.target.value)} />
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium">Budget</label>
-                      <Input value={state.briefBudget} onChange={(e) => updateField('briefBudget', e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium">Deadline</label>
-                      <Input value={state.briefDeadline} onChange={(e) => updateField('briefDeadline', e.target.value)} />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium">Deadline</label>
+                    <Input value={state.briefDeadline} onChange={(e) => updateField('briefDeadline', e.target.value)} />
                   </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium">Design Preferences</label>
                     <Input value={state.briefDesign} placeholder="e.g. Minimalist, clean whitespace" onChange={(e) => updateField('briefDesign', e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Unresolved Decisions (To be confirmed)</label>
-                    <Textarea value={state.briefUnresolved} onChange={(e) => updateField('briefUnresolved', e.target.value)} />
+                    <label className="text-xs font-medium">Responsibilities</label>
+                    <Input value={state.briefResponsibilities} placeholder="e.g. Client provides copy & logo" onChange={(e) => updateField('briefResponsibilities', e.target.value)} />
                   </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium">Unresolved Decisions (To be confirmed)</label>
+                  <Textarea className="min-h-[100px]" value={state.briefUnresolved} onChange={(e) => updateField('briefUnresolved', e.target.value)} />
+                </div>
 
-                  {/* Interactive deliverables checklist */}
-                  <div className="space-y-2 rounded-md border border-border bg-background p-4">
-                    <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <CheckSquare className="h-4 w-4 text-primary" />
-                      Interactive Deliverables Checklist
-                    </p>
-                    {state.deliverables.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between gap-2 text-sm">
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={d.completed}
-                            onChange={(e) =>
-                              updateField(
-                                'deliverables',
-                                state.deliverables.map((item) =>
-                                  item.id === d.id ? { ...item, completed: e.target.checked } : item,
-                                ),
-                              )
-                            }
-                          />
-                          <span className={d.completed ? 'line-through text-muted-foreground' : 'text-foreground'}>
-                            {d.title}
-                          </span>
-                        </label>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => updateField('deliverables', state.deliverables.filter((i) => i.id !== d.id))}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ))}
-                    <div className="flex gap-2 pt-2">
-                      <Input
-                        placeholder="Add deliverable..."
-                        value={newDeliv}
-                        onChange={(e) => setNewDeliv(e.target.value)}
-                      />
+                <div className="space-y-2 rounded-md border border-border bg-background p-4">
+                  <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <CheckSquare className="h-4 w-4 text-primary" />
+                    Interactive Deliverables Checklist
+                  </p>
+                  {state.deliverables.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between gap-2 text-sm">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={d.completed}
+                          onChange={(e) =>
+                            updateField(
+                              'deliverables',
+                              state.deliverables.map((item) =>
+                                item.id === d.id ? { ...item, completed: e.target.checked } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <span className={d.completed ? 'line-through text-muted-foreground' : 'text-foreground'}>
+                          {d.title}
+                        </span>
+                      </label>
                       <Button
                         type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          if (!newDeliv.trim()) return
-                          updateField('deliverables', [
-                            ...state.deliverables,
-                            { id: `d-${Date.now()}`, title: newDeliv.trim(), completed: false },
-                          ])
-                          setNewDeliv('')
-                        }}
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => updateField('deliverables', state.deliverables.filter((i) => i.id !== d.id))}
                       >
-                        Add
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
+                  ))}
+                  <div className="flex gap-2 pt-2">
+                    <Input
+                      placeholder="Add deliverable..."
+                      value={newDeliv}
+                      onChange={(e) => setNewDeliv(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (!newDeliv.trim()) return
+                        updateField('deliverables', [
+                          ...state.deliverables,
+                          { id: `d-${Date.now()}`, title: newDeliv.trim(), completed: false },
+                        ])
+                        setNewDeliv('')
+                      }}
+                    >
+                      Add
+                    </Button>
                   </div>
-                </CardContent>
-              </Card>
-            )}
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
+
+        {section === 'notifications' && (
+          <div className="space-y-6">
+            <PageHeader
+              title="Notifications"
+              description="In-app alerts generated during this guest session (email delivery requires a registered account)."
+            />
+            <Card className="shadow-subtle">
+              <CardContent className="pt-6">
+                {state.notifications.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">No notifications yet.</p>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {state.notifications.map((n) => (
+                      <li key={n.id} className="rounded-md border border-border bg-background p-3.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-foreground">{n.title}</span>
+                          <span className="text-muted-foreground">{new Date(n.createdAt).toLocaleTimeString()}</span>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">{n.message}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {section === 'projects' &&
+          renderAccountOnlyCard(
+            'Projects & ScopeLock',
+            'Permanent multi-project storage, immutable approved brief versions (ScopeLock), ScopeDiff version comparison, and client brief approval links are available with a free BriefReady account.',
+            [
+              'Unlimited saved projects isolated by Supabase Row-Level Security',
+              'Immutable ScopeLock version snapshots on client approval',
+              'Automated ScopeDiff comparison across budget, deadlines, and deliverables',
+            ],
+          )}
+
+        {section === 'profile' &&
+          renderAccountOnlyCard(
+            'My Public Developer Profile',
+            'Claim a permanent shareable intake URL (/p/your-username) for portfolios, LinkedIn, GitHub, and email signatures so clients can submit AI-guided enquiries directly.',
+            [
+              'Permanent public profile page with skills, services, and contact links',
+              'No-login AI-powered client intake questionnaire',
+              'Enquiries land automatically inside your protected workspace',
+            ],
+          )}
+
+        {section === 'settings' &&
+          renderAccountOnlyCard(
+            'Workspace & Email Settings',
+            'Configure external email notifications (Resend/Brevo), account preferences, and authentication security with a registered developer account.',
+            [
+              'Automated email alerts for submissions, clarifications, and approvals',
+              'Full account isolation with Supabase Auth session management',
+            ],
+          )}
       </div>
-    </div>
+    </WorkspaceShell>
   )
 }

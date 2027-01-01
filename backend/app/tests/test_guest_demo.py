@@ -13,7 +13,7 @@ from app.services.guest_store import guest_demo_store
 
 
 def _settings(gemini_key: str = "test-key") -> Settings:
-    return Settings(gemini_api_key=gemini_key)
+    return Settings(gemini_api_key=gemini_key, supabase_url="", supabase_service_role_key="")
 
 
 def test_guest_demo_fails_closed_without_gemini_key() -> None:
@@ -81,6 +81,7 @@ def test_guest_demo_questionnaire_returns_schema_without_persistence(monkeypatch
 def test_guest_share_link_lifecycle_and_owner_isolation() -> None:
     guest_demo_limiter.reset()
     guest_demo_store.clear()
+    app.dependency_overrides[get_settings] = _settings
     client = TestClient(app)
     try:
         # 1. Create ephemeral share link
@@ -127,5 +128,84 @@ def test_guest_share_link_lifecycle_and_owner_isolation() -> None:
         assert owner_get.json()["responses"][0]["answers"]["responses"]["q1"] == "$5,000 USD"
         assert client.get("/api/demo/q/nonexistent-token-123456").status_code == 404
     finally:
+        app.dependency_overrides.clear()
+        guest_demo_store.clear()
+        guest_demo_limiter.reset()
+
+
+def test_guest_sync_brief_is_idempotent_and_handles_conflicts() -> None:
+    guest_demo_limiter.reset()
+    guest_demo_store.clear()
+    app.dependency_overrides[get_settings] = _settings
+    client = TestClient(app)
+    try:
+        create_resp = client.post(
+            "/api/demo/questionnaire/share",
+            json={
+                "title": "Sync Test Form",
+                "description": "Clarify budget and style.",
+                "questions": [
+                    {"id": "q_budget", "label": "What is your budget?", "input_type": "budget"},
+                    {"id": "q_deadline", "label": "Target launch date?", "input_type": "date"},
+                    {"id": "q_hosting", "label": "Preferred hosting?", "input_type": "text"},
+                ],
+            },
+        )
+        assert create_resp.status_code == 201
+        tok = create_resp.json()["share_token"]
+        sec = create_resp.json()["owner_secret"]
+
+        assert client.post(
+            f"/api/demo/q/{tok}/submit",
+            json={
+                "respondent_name": "Alice",
+                "answers": {"q_budget": "$2,000", "q_deadline": "maybe next month"},
+                "unanswered_question_ids": ["q_hosting"],
+            },
+        ).status_code == 201
+        assert client.post(
+            f"/api/demo/q/{tok}/submit",
+            json={
+                "respondent_name": "Bob",
+                "answers": {"q_budget": "$8,000"},
+                "unanswered_question_ids": ["q_hosting"],
+            },
+        ).status_code == 201
+
+        assert client.post(
+            f"/api/demo/q/{tok}/sync-brief",
+            json={"project_title": "Sync Test", "findings": []},
+            headers={"X-Demo-Owner-Secret": "invalid"},
+        ).status_code == 403
+
+        sync_payload = {
+            "project_title": "Sync Test",
+            "findings": [
+                {"status": "confirmed", "category": "Core", "statement": "Landing page", "provenance": "client_message"},
+                {"status": "missing", "category": "Budget", "statement": "Budget missing", "provenance": "ai_suggestion"},
+            ],
+        }
+        first = client.post(
+            f"/api/demo/q/{tok}/sync-brief",
+            json=sync_payload,
+            headers={"X-Demo-Owner-Secret": sec},
+        )
+        second = client.post(
+            f"/api/demo/q/{tok}/sync-brief",
+            json=sync_payload,
+            headers={"X-Demo-Owner-Secret": sec},
+        )
+        assert first.status_code == 200
+        assert second.status_code == 200
+        b1 = first.json()["brief"]
+        b2 = second.json()["brief"]
+
+        assert b1 == b2
+        assert "to be confirmed" in b1["content"]["budget"].lower()
+        assert any("conflicting client answers" in u.lower() for u in b1["content"]["unresolved_decisions"])
+        assert any("undecided client_answer" in u.lower() for u in b1["content"]["unresolved_decisions"])
+        assert any("unanswered question" in u.lower() for u in b1["content"]["unresolved_decisions"])
+    finally:
+        app.dependency_overrides.clear()
         guest_demo_store.clear()
         guest_demo_limiter.reset()

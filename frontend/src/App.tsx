@@ -60,11 +60,13 @@ export default function App() {
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            {/* Public marketing landing page & live guest demo */}
+            {/* Public marketing landing page */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/demo" element={<GuestDemoPage />} />
             </Route>
+
+            {/* Live guest demo — unified developer workspace shell */}
+            <Route path="/demo" element={<GuestDemoPage />} />
 
             {/* Authentication routes */}
             <Route element={<AuthLayout />}>

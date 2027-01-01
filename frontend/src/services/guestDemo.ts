@@ -13,6 +13,32 @@ export interface GuestShareBundle {
   share_token: string
   owner_secret: string
   expires_at: string
+  storage_mode?: 'supabase' | 'memory'
+}
+
+export interface GuestSyncedBriefResponse {
+  brief: {
+    summary: string
+    content: {
+      confirmed_scope: string
+      features: string[]
+      design_preferences: string
+      budget: string
+      deadline: string
+      responsibilities: string
+      unresolved_decisions: string[]
+    }
+    deliverables: Array<{
+      id: string
+      title: string
+      completed: boolean
+      confirmed: boolean
+      provenance: string
+    }>
+    acceptance_criteria: string[]
+  }
+  responses: GuestSubmittedResponse[]
+  response_count: number
 }
 
 export interface GuestSubmittedResponse {
@@ -116,4 +142,25 @@ export async function fetchGuestResponses(
   if (!response.ok) throw new Error(await parseErr(response, 'Unable to fetch guest responses.'))
   const data = (await response.json()) as { responses?: GuestSubmittedResponse[] }
   return data.responses ?? []
+}
+
+export async function syncGuestBrief(
+  shareToken: string,
+  ownerSecret: string,
+  payload: {
+    project_title: string
+    findings: Array<Record<string, unknown>>
+  },
+): Promise<GuestSyncedBriefResponse> {
+  const response = await fetch(`${API_BASE_URL}/demo/q/${encodeURIComponent(shareToken)}/sync-brief`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Demo-Owner-Secret': ownerSecret,
+    },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) throw new Error(await parseErr(response, 'Unable to synchronise guest brief.'))
+  return (await response.json()) as GuestSyncedBriefResponse
 }
