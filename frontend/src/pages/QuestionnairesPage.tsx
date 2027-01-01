@@ -24,6 +24,7 @@ import { getPublicAppOrigin } from '@/lib/urls'
 import { listProjects, type ProjectRecord } from '@/services/projects'
 import {
   createShareToken,
+  fetchPublicQuestionnaire,
   generateQuestionnaire,
   listQuestionnaires,
   updateQuestionnaire,
@@ -133,23 +134,44 @@ export function QuestionnairesPage() {
 
   const handleCreateShareLink = async (q: QuestionnaireRecord) => {
     if (!session?.access_token) return
+    const currentStatus = activeId === q.id ? draftStatus : q.status
+    if (currentStatus === 'closed') {
+      setError('This questionnaire is closed. Change its status to Draft or Active and save before sharing a link.')
+      return
+    }
     setError(null)
     setNotice(null)
     try {
-      const tokenResp = await createShareToken({
-        project_id: q.project_id,
+      // Save any unsaved edits AND publish to active before minting a shareable token
+      const saved = await updateQuestionnaire({
         questionnaire_id: q.id,
+        title: activeId === q.id ? draftTitle : q.title,
+        description: activeId === q.id ? draftDescription : q.description,
+        questions: activeId === q.id ? draftQuestions : q.questions,
+        status: 'active',
+        access_token: session.access_token,
+      })
+      setQuestionnaires((prev) => prev.map((item) => (item.id === saved.id ? saved : item)))
+      if (activeId === saved.id) setDraftStatus('active')
+
+      const tokenResp = await createShareToken({
+        project_id: saved.project_id,
+        questionnaire_id: saved.id,
         ttl_hours: 168,
         max_uses: 1,
         access_token: session.access_token,
       })
+
+      // Verify the public link resolves cleanly before displaying it to the developer
+      await fetchPublicQuestionnaire(tokenResp.access_token)
+
       const url = `${getPublicAppOrigin()}/q/${tokenResp.access_token}`
       setShareLink(url)
       setNotice(
-        `Expiring link created (expires ${new Date(tokenResp.expires_at).toLocaleString()}). Copy it now — the token is only shown once.`,
+        `Questionnaire published & verified. Expiring link created (expires ${new Date(tokenResp.expires_at).toLocaleString()}). Copy it now — the token is only shown once.`,
       )
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to generate shareable link.')
+      setError(err instanceof Error ? err.message : 'Failed to publish and generate shareable link.')
     }
   }
 

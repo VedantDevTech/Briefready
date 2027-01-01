@@ -97,13 +97,20 @@ export function PublicQuestionnairePage() {
 
   if (error || !payload) {
     return (
-      <div
-        role="alert"
-        className="flex items-start gap-2.5 rounded-md border border-missing-border bg-missing-bg px-4 py-4 text-sm text-missing-foreground"
-      >
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{error ?? 'This questionnaire link is invalid, expired, or revoked.'}</span>
-      </div>
+      <Card className="shadow-card">
+        <CardContent className="flex flex-col items-center py-12 text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-missing-bg text-missing">
+            <AlertCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-lg font-semibold text-foreground">Questionnaire link unavailable</h1>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground">
+            {error ?? 'This questionnaire link is invalid, expired, revoked, or has already been submitted.'}
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            If you still need to share project details, please ask the developer to send a new active link.
+          </p>
+        </CardContent>
+      </Card>
     )
   }
 

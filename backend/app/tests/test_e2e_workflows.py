@@ -94,10 +94,24 @@ def test_entry_point_1_developer_initiated_full_lifecycle(monkeypatch) -> None:
         if path == "questionnaires" and method == "GET":
             qid = params.get("id", "").replace("eq.", "")
             return [q for q in db["questionnaires"] if q["id"] == qid]
+        if path == "questionnaires" and method == "PATCH":
+            qid = params.get("id", "").replace("eq.", "")
+            for q in db["questionnaires"]:
+                if q["id"] == qid:
+                    q.update(json_body)
+                    return [q]
+            return []
         if path == "questionnaire_access_tokens" and method == "POST":
             row = {"id": _next_id("qtok"), **json_body}
             db["questionnaire_access_tokens"].append(row)
             return [row]
+        if path == "rpc/get_questionnaire_by_token" and method == "POST":
+            digest = hash_access_token(json_body["p_raw_token"])
+            match = [t for t in db["questionnaire_access_tokens"] if t["token_hash"] == digest]
+            if not match:
+                return None
+            qn = next((q for q in db["questionnaires"] if q["id"] == match[0]["questionnaire_id"]), None)
+            return qn if qn and qn.get("status") == "active" else None
         if path == "rpc/submit_questionnaire_response" and method == "POST":
             digest = hash_access_token(json_body["p_raw_token"])
             match = [t for t in db["questionnaire_access_tokens"] if t["token_hash"] == digest]

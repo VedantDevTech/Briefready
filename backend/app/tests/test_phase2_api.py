@@ -184,10 +184,12 @@ def test_questionnaire_token_stores_only_sha256_hash(monkeypatch) -> None:
 
     def fake_rest_request(settings, method, path, *, bearer_token=None, params=None, json_body=None, prefer=None):
         if path == "questionnaires" and method == "GET":
-            return [{"id": "q-1", "project_id": "p-1", "owner_id": "user-owner-1"}]
+            return [{"id": "q-1", "project_id": "p-1", "owner_id": "user-owner-1", "status": "active"}]
         if path == "questionnaire_access_tokens" and method == "POST":
             stored_token_row.update(json_body)
             return [{"id": "tok-1", **json_body}]
+        if path == "rpc/get_questionnaire_by_token" and method == "POST":
+            return {"title": "Active Form", "questions": []}
         return []
 
     monkeypatch.setattr("app.api.routes.tokens.rest_request", fake_rest_request)
