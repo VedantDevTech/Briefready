@@ -16,19 +16,31 @@ class Settings(BaseSettings):
 
     app_name: str = "BriefReady API"
     app_env: str = "development"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     api_prefix: str = "/api"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Server-side credentials reserved for later phases
-    supabase_url: str = Field(default="", description="Supabase project URL (Phase 2+)")
-    supabase_service_role_key: str = Field(default="", description="Supabase service role key (Phase 2+)")
+    # Supabase configuration (service role key is strictly server-side)
+    supabase_url: str = Field(default="", description="Supabase project URL")
+    supabase_anon_key: str = Field(default="", description="Supabase publishable anon key")
+    supabase_service_role_key: str = Field(
+        default="", description="Supabase service role key (server-side only)"
+    )
+
+    # Reserved for Phase 3+
     gemini_api_key: str = Field(default="", description="Google Gemini API key (Phase 3+)")
     gemini_model: str = "gemini-2.5-flash"
+
+    # Default expiry for generated questionnaire access tokens (hours)
+    questionnaire_token_ttl_hours: int = 168
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def supabase_configured(self) -> bool:
+        return bool(self.supabase_url.strip() and self.supabase_anon_key.strip())
 
 
 @lru_cache

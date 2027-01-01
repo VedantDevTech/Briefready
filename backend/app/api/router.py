@@ -1,8 +1,16 @@
-"""Root API router aggregating versioned routes."""
+"""Root API router aggregating all route modules."""
 
 from fastapi import APIRouter
 
 from app.api.routes.health import router as health_router
+from app.api.routes.notifications import router as notifications_router
+from app.api.routes.profiles import router as profiles_router
+from app.api.routes.projects import router as projects_router
+from app.api.routes.tokens import router as tokens_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
+api_router.include_router(projects_router)
+api_router.include_router(profiles_router)
+api_router.include_router(tokens_router)
+api_router.include_router(notifications_router)

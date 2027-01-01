@@ -1,13 +1,21 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { useAuth } from '@/contexts/AuthContext'
 import { WORKSPACE_NAV_ITEMS } from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
 export function DashboardLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  const handleSignOut = async () => {
+    await signOut()
+    navigate('/signin', { replace: true })
+  }
 
   const renderNavLinks = (isCollapsed: boolean, closeOnClick = false) => (
     <nav className="flex-1 space-y-1 px-2.5 py-4" aria-label="Workspace navigation">
@@ -119,24 +127,22 @@ export function DashboardLayout() {
               <Menu className="h-4 w-4" />
             </button>
             <span className="text-sm font-medium text-muted-foreground">Developer Workspace</span>
-            <span className="rounded-sm border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              Phase 1 shell
-            </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
-              to="/u/alex-dev"
-              className="hidden text-xs font-medium text-muted-foreground hover:text-foreground sm:inline"
+            {user?.email && (
+              <span className="hidden max-w-[200px] truncate text-xs text-muted-foreground sm:inline">
+                {user.email}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
             >
-              Preview public profile
-            </Link>
-            <Link
-              to="/signin"
-              className="rounded-sm border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-            >
-              Sign in (Phase 2)
-            </Link>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign out
+            </button>
           </div>
         </header>
 

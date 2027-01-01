@@ -1,5 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
+import { AuthProvider } from '@/contexts/AuthContext'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -27,51 +30,55 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Public marketing landing page */}
-        <Route element={<PublicLayout />}>
-          <Route path="/" element={<LandingPage />} />
-        </Route>
-
-        {/* Authentication routes (Phase 2 placeholders) */}
-        <Route element={<AuthLayout />}>
-          <Route path="/signin" element={<SignInPage />} />
-          <Route path="/signup" element={<SignUpPage />} />
-        </Route>
-
-        {/* Developer workspace shell */}
-        <Route path="/app" element={<DashboardLayout />}>
-          <Route index element={<OverviewPage />} />
-          <Route path="projects" element={<ProjectsPage />} />
-          <Route path="projects/:projectId" element={<ProjectWorkspaceLayout />}>
-            <Route index element={<ProjectWorkspacePage />} />
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public marketing landing page */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<LandingPage />} />
           </Route>
-          <Route path="new-analysis" element={<NewAnalysisPage />} />
-          <Route path="responses" element={<ClientResponsesPage />} />
-          <Route path="questionnaires" element={<QuestionnairesPage />} />
-          <Route path="profile" element={<PublicProfileSettingsPage />} />
-          <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-        </Route>
 
-        {/* Public developer profile */}
-        <Route element={<PublicProfileLayout />}>
-          <Route path="/u/:handle" element={<PublicDeveloperProfilePage />} />
-        </Route>
+          {/* Authentication routes */}
+          <Route element={<AuthLayout />}>
+            <Route path="/signin" element={<SignInPage />} />
+            <Route path="/signup" element={<SignUpPage />} />
+          </Route>
 
-        {/* Public client questionnaire */}
-        <Route element={<QuestionnaireLayout />}>
-          <Route path="/q/:token" element={<PublicQuestionnairePage />} />
-        </Route>
+          {/* Protected developer workspace */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/app" element={<DashboardLayout />}>
+              <Route index element={<OverviewPage />} />
+              <Route path="projects" element={<ProjectsPage />} />
+              <Route path="projects/:projectId" element={<ProjectWorkspaceLayout />}>
+                <Route index element={<ProjectWorkspacePage />} />
+              </Route>
+              <Route path="new-analysis" element={<NewAnalysisPage />} />
+              <Route path="responses" element={<ClientResponsesPage />} />
+              <Route path="questionnaires" element={<QuestionnairesPage />} />
+              <Route path="profile" element={<PublicProfileSettingsPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
 
-        {/* Client brief review */}
-        <Route element={<BriefReviewLayout />}>
-          <Route path="/brief/:briefId" element={<ClientBriefReviewPage />} />
-        </Route>
+          {/* Public developer profile */}
+          <Route element={<PublicProfileLayout />}>
+            <Route path="/u/:handle" element={<PublicDeveloperProfilePage />} />
+          </Route>
 
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </BrowserRouter>
+          {/* Public client questionnaire */}
+          <Route element={<QuestionnaireLayout />}>
+            <Route path="/q/:token" element={<PublicQuestionnairePage />} />
+          </Route>
+
+          {/* Client brief review */}
+          <Route element={<BriefReviewLayout />}>
+            <Route path="/brief/:briefId" element={<ClientBriefReviewPage />} />
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
