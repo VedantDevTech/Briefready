@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 import httpx
@@ -88,24 +89,36 @@ def analyse_with_gemini(settings: Settings, original_message: str) -> RawGeminiA
         },
     }
 
-    try:
-        with httpx.Client(timeout=45.0) as client:
-            response = client.post(
-                url,
-                params={"key": api_key},
-                headers={"Content-Type": "application/json"},
-                json=request_body,
-            )
-    except httpx.TimeoutException as exc:
-        raise GeminiServiceError(
-            504,
-            "AI analysis request timed out while waiting for Gemini. Please retry.",
-        ) from exc
-    except httpx.HTTPError as exc:
-        raise GeminiServiceError(
-            502,
-            f"Network error contacting Google Gemini API: {exc}",
-        ) from exc
+    response: httpx.Response | None = None
+    for attempt in range(3):
+        try:
+            with httpx.Client(timeout=45.0) as client:
+                response = client.post(
+                    url,
+                    params={"key": api_key},
+                    headers={"Content-Type": "application/json"},
+                    json=request_body,
+                )
+        except httpx.TimeoutException as exc:
+            if attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            raise GeminiServiceError(
+                504,
+                "AI analysis request timed out while waiting for Gemini. Please retry.",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise GeminiServiceError(
+                502,
+                f"Network error contacting Google Gemini API: {exc}",
+            ) from exc
+
+        if response.status_code == 503 and attempt < 2:
+            time.sleep(1.0 * (attempt + 1))
+            continue
+        break
+
+    assert response is not None
 
     if response.status_code == 429:
         raise GeminiServiceError(

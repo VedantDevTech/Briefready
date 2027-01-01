@@ -37,10 +37,20 @@ Executed against the locally configured `.env` files (without printing or commit
   - **Live questionnaire generation test**: generated `Dental Clinic Website Questionnaire` (`5` questions: `budget`, `date`, `textarea`, `visual_preference`, `comments`), `has_visual_pref=True`.
 - **Resend API (`onboarding@resend.dev`)**: **KEY VERIFIED (`HTTP 200` on `GET /domains`)**
   - No custom sending domain verified yet (`data: []`); Resend's sandbox sender can only deliver to the account owner's email until a custom domain is verified.
-- **Supabase Auth / PostgreSQL / RLS / Realtime (`fjthdyhttlzyzdjavcls.supabase.co`)**: **AUTH LIVE (`200 OK`), SCHEMA PENDING MIGRATIONS**
-  - Both local `.env` files are configured with the real project URL (`HAS_PLACEHOLDER: False`), and both local servers are running (`GET http://127.0.0.1:8000/api/health` → `200 ok 0.6.0`, `GET http://127.0.0.1:5173/` → `200`).
-  - `GET /auth/v1/health` returned `200 OK` (`GoTrue v2.201.0`).
-  - All 10 application tables (`profiles`, `projects`, `requirement_findings`, `questionnaires`, `questionnaire_access_tokens`, `questionnaire_responses`, `brief_versions`, `brief_access_tokens`, `client_approvals`, `notifications`) and both checked RPCs (`get_questionnaire_by_token`, `get_brief_by_token`) returned `404` (`PGRST205` / `PGRST202`), confirming the 4 ordered SQL migrations in `supabase/migrations/` must be executed in the Supabase SQL Editor before live database CRUD, RLS, and Realtime tests can run.
+- **Supabase Auth / PostgreSQL / RLS / Realtime (`fjthdyhttlzyzdjavcls.supabase.co`)**: **LIVE & END-TO-END VERIFIED**
+  - All 4 SQL migrations applied cleanly; all 10 tables (`profiles`, `projects`, `requirement_findings`, `questionnaires`, `questionnaire_access_tokens`, `questionnaire_responses`, `brief_versions`, `brief_access_tokens`, `client_approvals`, `notifications`) and token RPCs (`get_questionnaire_by_token`, `get_brief_by_token`, `submit_questionnaire_response`, `submit_brief_decision`, `submit_public_enquiry`) verified live (`200 OK`, anonymous RLS returns `0` rows, short tokens return `null`).
+  - **Live Workflow A (Developer-initiated)** — **PASSED** (temporary test users deleted cleanly after run):
+    - Registration, GoTrue login, auto-created profile (`on_auth_user_created`), publish profile, project creation, cross-account RLS isolation (`404`).
+    - Live Gemini analysis persisted to Supabase (`readiness=40`).
+    - Live Gemini adaptive questionnaire generation (`7` questions, activated & shared via SHA-256 expiring link).
+    - Unauthenticated client submission stored response & exhausted single-use token (subsequent fetch returned `404`).
+    - `sync-from-responses` created brief draft v1 preserving `6` unresolved items as `To be confirmed`.
+    - Client approved brief via expiring token → **ScopeLock** locked v1 (`PUT` overwrite rejected with `409 Conflict`).
+    - Created brief v2 → **ScopeDiff** detected `4` changes and `3` developer review flags; `2` in-app notifications created automatically.
+  - **Live Workflow B (Client-initiated)** — **PASSED**:
+    - Unauthenticated `/api/public/p/{handle}` exposed only non-sensitive fields (`user_id` absent).
+    - Unauthenticated enquiry saved under the published developer account; live dashboard stats reported `total_projects=2`, `unread_notifs=3`, `responses=1`.
+- **Reliability fix applied**: Added exponential-style retry backoff (up to 2 retries on transient HTTP `503` / timeout) to both `gemini_service.py` and `questionnaire_service.py`.
 
 ## 5. Honest Limitations & Unfinished Live Integrations
 
