@@ -126,7 +126,7 @@ export function PublicLayout() {
                 </li>
                 <li>
                   <Link to="/app" className="hover:text-foreground">
-                    Workspace shell
+                    Developer workspace
                   </Link>
                 </li>
               </ul>
@@ -136,8 +136,8 @@ export function PublicLayout() {
               <p className="font-semibold text-foreground">Client Views</p>
               <ul className="space-y-2 text-muted-foreground">
                 <li>
-                  <Link to="/u/alex-dev" className="hover:text-foreground">
-                    Sample public profile
+                  <Link to="/p/alex-dev" className="hover:text-foreground">
+                    Public profile route
                   </Link>
                 </li>
                 <li>
@@ -176,7 +176,7 @@ export function PublicLayout() {
           </div>
 
           <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
-            <p>&copy; {new Date().getFullYear()} BriefReady. Phase 1 prototype foundation.</p>
+            <p>&copy; {new Date().getFullYear()} BriefReady. Evidence-backed client intake &amp; requirement clarity.</p>
             <p>Sample analysis data shown on this page is illustrative.</p>
           </div>
         </div>

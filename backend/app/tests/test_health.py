@@ -1,4 +1,4 @@
-"""Tests for the Phase 1 health endpoint."""
+"""Tests for the health endpoint."""
 
 from fastapi.testclient import TestClient
 
@@ -14,5 +14,4 @@ def test_health_endpoint_returns_ok() -> None:
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["service"] == "BriefReady API"
-    assert payload["phase"] == "phase-1"
     assert "timestamp" in payload

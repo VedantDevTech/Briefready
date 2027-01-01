@@ -18,6 +18,6 @@ def health_check() -> HealthResponse:
         service=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        phase="phase-1",
+        phase=settings.app_env,
         timestamp=datetime.now(timezone.utc),
     )

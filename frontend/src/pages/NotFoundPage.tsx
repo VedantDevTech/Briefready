@@ -12,7 +12,7 @@ export function NotFoundPage() {
       <p className="text-xs font-semibold uppercase tracking-wider text-primary">404</p>
       <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Page not found</h1>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-        The route you tried to open does not exist in this BriefReady Phase 1 shell.
+        The page you tried to open does not exist or may have moved.
       </p>
       <div className="mt-6 flex items-center gap-3">
         <Link to="/" className={buttonVariants({ variant: 'default' })}>

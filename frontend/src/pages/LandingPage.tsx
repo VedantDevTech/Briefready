@@ -133,7 +133,7 @@ export function LandingPage() {
               </a>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Preview below uses illustrative sample data. AI analysis connects in Phase 3.
+              Preview below uses illustrative sample data showing EvidenceTrace and ScopeGuard in action.
             </p>
           </div>
 
@@ -241,10 +241,10 @@ export function LandingPage() {
               </ul>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
-                  to="/u/alex-dev"
+                  to="/signup"
                   className={buttonVariants({ variant: 'secondary', size: 'default' })}
                 >
-                  View sample profile
+                  Create your public profile
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 <Link
@@ -261,7 +261,7 @@ export function LandingPage() {
                 <div className="flex items-center justify-between border-b border-border bg-background px-4 py-2.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <Link2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    briefready.app/u/alex-dev
+                    briefready.app/p/your-name
                   </span>
                   <Badge variant="neutral">Illustrative profile</Badge>
                 </div>
@@ -314,15 +314,15 @@ export function LandingPage() {
               Start clarifying scope before you write code
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Explore the BriefReady developer workspace shell and see how structured client intake
-              and evidence-backed briefs fit into your workflow.
+              Start turning vague client messages into verified, client-approved project briefs
+              before development begins.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/app"
                 className={buttonVariants({ variant: 'default', size: 'lg' })}
               >
-                Open Workspace Shell
+                Open Workspace
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
