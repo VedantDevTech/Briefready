@@ -87,6 +87,20 @@ def parse_raw_questionnaire_json(raw_text: str) -> QuestionnaireSchemaOutput:
             502, f"AI model returned malformed questionnaire JSON: {exc.msg}. Please retry."
         ) from exc
 
+    # Normalize plain string options into QuestionOption objects when Gemini omits object wrappers
+    if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
+        for q in parsed["questions"]:
+            if isinstance(q, dict) and isinstance(q.get("options"), list):
+                normalized_opts = []
+                for opt in q["options"]:
+                    if isinstance(opt, str):
+                        val = opt.strip()
+                        if val:
+                            normalized_opts.append({"value": val.lower().replace(" ", "_"), "label": val.replace("_", " ").title()})
+                    elif isinstance(opt, dict):
+                        normalized_opts.append(opt)
+                q["options"] = normalized_opts
+
     try:
         schema = QuestionnaireSchemaOutput.model_validate(parsed)
     except ValidationError as exc:
@@ -114,7 +128,7 @@ def generate_questionnaire_with_gemini(
             "Google Gemini is not configured on the backend. Set GEMINI_API_KEY in backend/.env.",
         )
 
-    model = settings.gemini_model.strip() or "gemini-2.5-flash"
+    model = settings.gemini_model.strip() or "gemini-3.5-flash-lite"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     request_body = {
@@ -155,6 +169,8 @@ def generate_questionnaire_with_gemini(
 
     if response.status_code == 429:
         raise GeminiServiceError(429, "Gemini API rate limit reached. Please retry shortly.")
+    if response.status_code == 503:
+        raise GeminiServiceError(503, "Gemini model is temporarily overloaded. Please retry in a few seconds.")
     if response.status_code >= 400:
         raise GeminiServiceError(
             502, f"Gemini API returned status {response.status_code}. Please verify backend configuration."

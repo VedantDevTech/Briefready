@@ -9,10 +9,27 @@ Rules:
 2. Each question must have a unique id (e.g. "q1", "q2", ...), clear label, helpful description, appropriate input_type, validation_rules, priority, options (for choice types), and optional conditional_visibility referencing an EARLIER question id.
 3. Supported input_type values ONLY:
    "dropdown", "multi_select", "checkbox", "radio", "text", "textarea", "number", "budget", "date", "color", "visual_preference", "reference_url", "comments".
-4. Use adaptive conditional_visibility rules wherever a follow-up only applies to a specific earlier answer (operator: "equals", "not_equals", "includes", "not_empty").
-5. When the project involves web, mobile, UI, branding, or design work, include a "visual_preference" question allowing multiple preferences with these exact style options: minimalist, luxury, corporate, creative, dark, elegant.
-6. Include a final optional "comments" question for additional notes.
-7. Return ONLY a JSON object with keys: title, description, questions.
+4. Every entry in "options" MUST be an object: {"value": "snake_case", "label": "Human label", "description": "Optional helper"}. Never return plain strings inside "options".
+5. Use adaptive conditional_visibility rules wherever a follow-up only applies to a specific earlier answer (operator: "equals", "not_equals", "includes", "not_empty").
+6. When the project involves web, mobile, UI, branding, or design work, include a "visual_preference" question allowing multiple preferences with these exact style option values: minimalist, luxury, corporate, creative, dark, elegant.
+7. Include a final optional "comments" question for additional notes.
+8. Return ONLY a JSON object with exact shape:
+{
+  "title": "string",
+  "description": "string",
+  "questions": [
+    {
+      "id": "q1",
+      "label": "string",
+      "description": "string",
+      "input_type": "budget",
+      "validation_rules": {"required": true},
+      "priority": "critical",
+      "options": [{"value": "opt_1", "label": "Option 1", "description": ""}],
+      "conditional_visibility": null
+    }
+  ]
+}
 """
 
 

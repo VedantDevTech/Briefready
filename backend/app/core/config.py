@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # AI provider
     gemini_api_key: str = Field(default="", description="Google Gemini API key")
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # Email notification providers (strictly server-side)
     email_provider: str = Field(default="resend", description="'resend' or 'brevo'")

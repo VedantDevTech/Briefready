@@ -71,7 +71,7 @@ def analyse_with_gemini(settings: Settings, original_message: str) -> RawGeminiA
             "Google Gemini is not configured on the backend. Set GEMINI_API_KEY in backend/.env.",
         )
 
-    model = settings.gemini_model.strip() or "gemini-2.5-flash"
+    model = settings.gemini_model.strip() or "gemini-3.5-flash-lite"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     request_body = {
@@ -111,6 +111,11 @@ def analyse_with_gemini(settings: Settings, original_message: str) -> RawGeminiA
         raise GeminiServiceError(
             429,
             "Gemini API rate limit reached. Wait a moment and retry.",
+        )
+    if response.status_code == 503:
+        raise GeminiServiceError(
+            503,
+            "Gemini model is temporarily overloaded. Please retry in a few seconds.",
         )
     if response.status_code >= 400:
         raise GeminiServiceError(

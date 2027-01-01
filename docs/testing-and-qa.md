@@ -23,24 +23,39 @@ All automated checks were executed locally in this environment (Python 3.15.2 / 
 - Responsive layouts across landing page, collapsible desktop sidebar, mobile drawer, public profile `/p/:username`, public questionnaire `/q/:token`, and brief review `/brief/:briefId`.
 - Consistent keyboard focus rings (`:focus-visible`), semantic landmarks (`header`, `nav`, `main`, `footer`), `aria-label` attributes on icon-only controls, `role="alert"` on error banners, and `aria-pressed` on Visual Preference Selector cards.
 
-## 4. Honest Limitations & Unfinished Live Integrations
+## 4. Live External Service Verification Results
 
-- **No live Supabase, Gemini, Resend/Brevo, or Vercel credentials** are provisioned in this workspace. Consequently:
-  - End-to-end backend tests mock Supabase HTTP responses and Gemini API responses inside `pytest` to verify application logic, validation, and security boundaries deterministically.
-  - Live deployment to Vercel / Render / Supabase has **not** been executed in this environment; deployment configs (`frontend/vercel.json`, `backend/render.yaml`, `backend/Procfile`, `supabase/config.toml`) are ready for deployment once credentials are supplied.
+Executed against the locally configured `.env` files (without printing or committing any secrets):
+
+- **Google Gemini API (`gemini-3.5-flash-lite`)**: **LIVE & VERIFIED**
+  - Fixed two real integration issues caught during live testing:
+    1. `gemini-2.5-flash` returned HTTP `404` ("no longer available to new users") → updated default model to `gemini-3.5-flash-lite` across `config.py`, `gemini_service.py`, `questionnaire_service.py`, `.env.example`, and `render.yaml`.
+    2. Gemini emitted plain string arrays inside questionnaire `options` instead of `{value, label, description}` objects → tightened the prompt schema in `questionnaire_generation.py` and added a defensive normalizer in `questionnaire_service.py`.
+    3. Upstream HTTP `503` (temporary model overload) now maps to HTTP `503` with a clear retry message.
+  - **Live vague request test**: `confirmed=3`, `unclear=2`, `missing=5`, `verified_quotes=10`, `unverified_rejected=0`, `top_q=Budget`, `readiness=27/100 (not_ready)`, `blockers=5`.
+  - **Live contradiction + prompt-injection test**: `injection_signals=2`, `contradictions=3` (`rule_conflicts_added=2`), `readiness=2/100` (injected instruction ignored), `blockers=6`.
+  - **Live questionnaire generation test**: generated `Dental Clinic Website Questionnaire` (`5` questions: `budget`, `date`, `textarea`, `visual_preference`, `comments`), `has_visual_pref=True`.
+- **Resend API (`onboarding@resend.dev`)**: **KEY VERIFIED (`HTTP 200` on `GET /domains`)**
+  - No custom sending domain verified yet (`data: []`); Resend's sandbox sender can only deliver to the account owner's email until a custom domain is verified.
+- **Supabase Auth / PostgreSQL / RLS / Realtime**: **BLOCKED (placeholder URL)**
+  - `SUPABASE_URL` / `VITE_SUPABASE_URL` in the local `.env` files still contain `https://YOUR_PROJECT_ID.supabase.co`, so live Supabase Auth, SQL migration execution, RLS verification, Realtime subscriptions, and DB-backed Workflow A / Workflow B runs could not execute against a real project yet.
+
+## 5. Honest Limitations & Unfinished Live Integrations
+
+- Live **Supabase** project URL (`https://<project-ref>.supabase.co`) and applied migrations are still required before running live Workflow A & Workflow B tests end-to-end against a real PostgreSQL instance.
+- Live deployment to Vercel / Render / Supabase has **not** been executed in this environment; deployment configs (`frontend/vercel.json`, `backend/render.yaml`, `backend/Procfile`, `supabase/config.toml`) are ready for deployment once credentials are supplied.
 - **In-memory rate limiter**: `SlidingWindowRateLimiter` works cleanly for a single FastAPI worker; multi-replica production deployments should back it with Redis or Supabase/Upstash.
 - **Client-side bundle warning**: Vite reports a chunk-size advisory (`> 500 kB` minified) due to `@supabase/supabase-js` and icons bundled together; route-level code splitting with `React.lazy` is a recommended future optimization.
 - **Visual questionnaire builder**: Developers can edit titles, descriptions, status, required flags, and labels in Phase 4; drag-and-drop question reordering and conditional-rule UI editing are planned enhancements.
 
-## 5. Future Roadmap
+## 6. Future Roadmap
 
 1. Route-level code splitting and Redis-backed distributed rate limiting.
 2. Live Playwright browser E2E suite executed against a staging Supabase project.
 3. PDF export for approved briefs alongside Markdown export.
-4. Direct one-click mapping of submitted client answers into a draft brief version.
-5. Drag-and-drop conditional rule editor inside `QuestionnairesPage`.
+4. Drag-and-drop conditional rule editor inside `QuestionnairesPage`.
 
-## 6. AI-Assisted Development & Reused Components Disclosure
+## 7. AI-Assisted Development & Reused Components Disclosure
 
 - **AI-assisted development**: This prototype (monorepo scaffolding, React/TypeScript UI components, FastAPI routes, Pydantic schemas, SQL migrations, custom Python validation rules, and pytest suite) was designed and implemented with AI coding assistance under developer direction.
 - **Open-source libraries reused**: React, Vite, TypeScript, Tailwind CSS, `lucide-react`, `react-router-dom`, `react-hook-form`, `zod`, `@supabase/supabase-js`, `class-variance-authority`, `clsx`, `tailwind-merge`, FastAPI, Pydantic, `pydantic-settings`, Uvicorn, `httpx`, and `pytest`.
