@@ -9,22 +9,40 @@ export interface GuestQuestionnaireSchema {
   questions: QuestionnaireQuestionSchema[]
 }
 
+export interface GuestShareBundle {
+  share_token: string
+  owner_secret: string
+  expires_at: string
+}
+
+export interface GuestSubmittedResponse {
+  respondent_name: string
+  submitted_at: string
+  answers: {
+    provenance?: string
+    responses?: Record<string, unknown>
+    skipped_question_ids?: string[]
+    unanswered_question_ids?: string[]
+  }
+}
+
+async function parseErr(resp: Response, fallback: string): Promise<string> {
+  try {
+    const j = (await resp.json()) as { detail?: string }
+    if (j.detail) return j.detail
+  } catch {
+    // Keep fallback
+  }
+  return fallback
+}
+
 export async function runGuestDemoAnalysis(originalMessage: string): Promise<AnalysisResponse> {
   const response = await fetch(`${API_BASE_URL}/demo/analyse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ original_message: originalMessage }),
   })
-  if (!response.ok) {
-    let msg = `Guest analysis failed (status ${response.status}).`
-    try {
-      const err = (await response.json()) as { detail?: string }
-      if (err.detail) msg = err.detail
-    } catch {
-      // Keep fallback
-    }
-    throw new Error(msg)
-  }
+  if (!response.ok) throw new Error(await parseErr(response, `Guest analysis failed (${response.status}).`))
   return (await response.json()) as AnalysisResponse
 }
 
@@ -41,15 +59,61 @@ export async function runGuestDemoQuestionnaire(params: {
       include_visual_preferences: true,
     }),
   })
-  if (!response.ok) {
-    let msg = `Questionnaire generation failed (status ${response.status}).`
-    try {
-      const err = (await response.json()) as { detail?: string }
-      if (err.detail) msg = err.detail
-    } catch {
-      // Keep fallback
-    }
-    throw new Error(msg)
-  }
+  if (!response.ok) throw new Error(await parseErr(response, `Questionnaire generation failed (${response.status}).`))
   return (await response.json()) as GuestQuestionnaireSchema
+}
+
+export async function createGuestShareLink(
+  questionnaire: GuestQuestionnaireSchema,
+): Promise<GuestShareBundle> {
+  const response = await fetch(`${API_BASE_URL}/demo/questionnaire/share`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(questionnaire),
+  })
+  if (!response.ok) throw new Error(await parseErr(response, `Failed to create shareable link (${response.status}).`))
+  return (await response.json()) as GuestShareBundle
+}
+
+export async function fetchGuestQuestionnaire(shareToken: string): Promise<
+  GuestQuestionnaireSchema & { expires_at: string; remaining_uses: number }
+> {
+  const response = await fetch(`${API_BASE_URL}/demo/q/${encodeURIComponent(shareToken)}`, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error(await parseErr(response, 'Guest questionnaire link is invalid or expired.'))
+  return (await response.json()) as GuestQuestionnaireSchema & { expires_at: string; remaining_uses: number }
+}
+
+export async function submitGuestQuestionnaire(
+  shareToken: string,
+  payload: {
+    respondent_name: string
+    answers: Record<string, unknown>
+    skipped_question_ids: string[]
+    unanswered_question_ids: string[]
+  },
+): Promise<{ status: string; submitted_at: string }> {
+  const response = await fetch(`${API_BASE_URL}/demo/q/${encodeURIComponent(shareToken)}/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) throw new Error(await parseErr(response, 'Failed to submit demo questionnaire.'))
+  return (await response.json()) as { status: string; submitted_at: string }
+}
+
+export async function fetchGuestResponses(
+  shareToken: string,
+  ownerSecret: string,
+): Promise<GuestSubmittedResponse[]> {
+  const response = await fetch(`${API_BASE_URL}/demo/q/${encodeURIComponent(shareToken)}/responses`, {
+    headers: {
+      Accept: 'application/json',
+      'X-Demo-Owner-Secret': ownerSecret,
+    },
+  })
+  if (!response.ok) throw new Error(await parseErr(response, 'Unable to fetch guest responses.'))
+  const data = (await response.json()) as { responses?: GuestSubmittedResponse[] }
+  return data.responses ?? []
 }

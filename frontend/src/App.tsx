@@ -31,6 +31,7 @@ const PublicDeveloperProfilePage = lazy(() => import('@/pages/PublicDeveloperPro
 const PublicQuestionnairePage = lazy(() => import('@/pages/PublicQuestionnairePage').then((m) => ({ default: m.PublicQuestionnairePage })))
 const ClientBriefReviewPage = lazy(() => import('@/pages/ClientBriefReviewPage').then((m) => ({ default: m.ClientBriefReviewPage })))
 const GuestDemoPage = lazy(() => import('@/pages/GuestDemoPage').then((m) => ({ default: m.GuestDemoPage })))
+const GuestQuestionnairePage = lazy(() => import('@/pages/GuestQuestionnairePage').then((m) => ({ default: m.GuestQuestionnairePage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function RouteFallback() {
@@ -94,9 +95,10 @@ export default function App() {
               <Route path="/u/:handle" element={<LegacyProfileRedirect />} />
             </Route>
 
-            {/* Public client questionnaire */}
+            {/* Public client & guest demo questionnaires */}
             <Route element={<QuestionnaireLayout />}>
               <Route path="/q/:token" element={<PublicQuestionnairePage />} />
+              <Route path="/demo/q/:token" element={<GuestQuestionnairePage />} />
             </Route>
 
             {/* Client brief review */}

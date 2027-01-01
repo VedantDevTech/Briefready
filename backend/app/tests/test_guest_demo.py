@@ -1,4 +1,4 @@
-"""Tests for stateless rate-limited Guest Demo Mode endpoints."""
+"""Tests for stateless rate-limited Guest Demo Mode and ephemeral shareable links."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from app.core.rate_limit import guest_demo_limiter
 from app.main import app
 from app.schemas.analysis import RawFinding, RawGeminiAnalysis
 from app.schemas.questionnaire import QuestionnaireQuestionSchema, QuestionnaireSchemaOutput
+from app.services.guest_store import guest_demo_store
 
 
 def _settings(gemini_key: str = "test-key") -> Settings:
@@ -74,4 +75,57 @@ def test_guest_demo_questionnaire_returns_schema_without_persistence(monkeypatch
         assert r.json()["title"] == "Demo Clarification"
     finally:
         app.dependency_overrides.clear()
+        guest_demo_limiter.reset()
+
+
+def test_guest_share_link_lifecycle_and_owner_isolation() -> None:
+    guest_demo_limiter.reset()
+    guest_demo_store.clear()
+    client = TestClient(app)
+    try:
+        # 1. Create ephemeral share link
+        create_resp = client.post(
+            "/api/demo/questionnaire/share",
+            json={
+                "title": "Clinic Demo Form",
+                "description": "Tell us your budget.",
+                "questions": [{"id": "q1", "label": "Budget?", "input_type": "budget"}],
+            },
+        )
+        assert create_resp.status_code == 201
+        share_token = create_resp.json()["share_token"]
+        owner_secret = create_resp.json()["owner_secret"]
+
+        # 2. Separate browser session fetches & submits response
+        pub = client.get(f"/api/demo/q/{share_token}")
+        assert pub.status_code == 200
+        assert pub.json()["title"] == "Clinic Demo Form"
+
+        sub = client.post(
+            f"/api/demo/q/{share_token}/submit",
+            json={
+                "respondent_name": "Judge Client",
+                "answers": {"q1": "$5,000 USD"},
+                "unanswered_question_ids": [],
+            },
+        )
+        assert sub.status_code == 201
+
+        # 3. Wrong/missing owner secret MUST be rejected with 403!
+        assert client.get(f"/api/demo/q/{share_token}/responses").status_code == 403
+        assert client.get(
+            f"/api/demo/q/{share_token}/responses",
+            headers={"X-Demo-Owner-Secret": "wrong-secret"},
+        ).status_code == 403
+
+        # 4. Originating guest session retrieves response cleanly!
+        owner_get = client.get(
+            f"/api/demo/q/{share_token}/responses",
+            headers={"X-Demo-Owner-Secret": owner_secret},
+        )
+        assert owner_get.status_code == 200
+        assert owner_get.json()["responses"][0]["answers"]["responses"]["q1"] == "$5,000 USD"
+        assert client.get("/api/demo/q/nonexistent-token-123456").status_code == 404
+    finally:
+        guest_demo_store.clear()
         guest_demo_limiter.reset()
