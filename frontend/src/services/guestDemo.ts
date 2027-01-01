@@ -55,7 +55,12 @@ export interface GuestSubmittedResponse {
 async function parseErr(resp: Response, fallback: string): Promise<string> {
   try {
     const j = (await resp.json()) as { detail?: string }
-    if (j.detail) return j.detail
+    if (j.detail) {
+      if (/expecting property name|jsondecodeerror|unterminated string/i.test(j.detail)) {
+        return 'BriefReady could not structure the AI response. Your original request is preserved — please retry.'
+      }
+      return j.detail
+    }
   } catch {
     // Keep fallback
   }

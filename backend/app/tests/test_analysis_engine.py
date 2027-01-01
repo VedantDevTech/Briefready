@@ -69,7 +69,8 @@ def test_malformed_gemini_json_raises_502() -> None:
         raise AssertionError("Expected GeminiServiceError")
     except GeminiServiceError as exc:
         assert exc.status_code == 502
-        assert "malformed json" in exc.detail.lower()
+        assert "could not structure" in exc.detail.lower()
+        assert "Expecting property name" not in exc.detail
 
 
 def test_vague_request_scores_low_with_critical_blockers() -> None:

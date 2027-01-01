@@ -599,9 +599,17 @@ export function GuestDemoPage() {
     >
       <div className="space-y-6">
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-md border border-missing-border bg-missing-bg px-4 py-3 text-sm text-missing-foreground">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
+          <div role="alert" className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-missing-border bg-missing-bg px-4 py-3 text-sm text-missing-foreground">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            {state.message.trim().length >= 15 && section === 'analysis' && (
+              <Button type="button" variant="secondary" size="sm" disabled={analysing} onClick={handleAnalyse}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry analysis
+              </Button>
+            )}
           </div>
         )}
         {notice && (
