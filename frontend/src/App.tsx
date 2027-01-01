@@ -30,6 +30,7 @@ const ProjectWorkspacePage = lazy(() => import('@/pages/ProjectWorkspacePage').t
 const PublicDeveloperProfilePage = lazy(() => import('@/pages/PublicDeveloperProfilePage').then((m) => ({ default: m.PublicDeveloperProfilePage })))
 const PublicQuestionnairePage = lazy(() => import('@/pages/PublicQuestionnairePage').then((m) => ({ default: m.PublicQuestionnairePage })))
 const ClientBriefReviewPage = lazy(() => import('@/pages/ClientBriefReviewPage').then((m) => ({ default: m.ClientBriefReviewPage })))
+const GuestDemoPage = lazy(() => import('@/pages/GuestDemoPage').then((m) => ({ default: m.GuestDemoPage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function RouteFallback() {
@@ -58,9 +59,10 @@ export default function App() {
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            {/* Public marketing landing page */}
+            {/* Public marketing landing page & live guest demo */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/demo" element={<GuestDemoPage />} />
             </Route>
 
             {/* Authentication routes */}

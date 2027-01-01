@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { label: 'Features', href: '/#features' },
   { label: 'How it works', href: '/#how-it-works' },
   { label: 'For freelancers', href: '/#public-profile' },
+  { label: 'Live Demo', href: '/demo' },
 ]
 
 export function PublicLayout() {

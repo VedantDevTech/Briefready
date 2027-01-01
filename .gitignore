@@ -40,4 +40,6 @@ backend/.env.*
 .idea/
 .DS_Store
 Thumbs.db
+# Logs & temp deployment archives
 *.log
+*.zip

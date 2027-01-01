@@ -119,15 +119,21 @@ export function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                to="/app/new-analysis"
+                to="/demo"
                 className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
               >
-                Analyse a Request
+                Try Live Demo
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/signup"
+                className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
+              >
+                Get Started Free
               </Link>
               <a
                 href="#how-it-works"
-                className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }))}
               >
                 See How It Works
               </a>
