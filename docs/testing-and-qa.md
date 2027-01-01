@@ -37,8 +37,10 @@ Executed against the locally configured `.env` files (without printing or commit
   - **Live questionnaire generation test**: generated `Dental Clinic Website Questionnaire` (`5` questions: `budget`, `date`, `textarea`, `visual_preference`, `comments`), `has_visual_pref=True`.
 - **Resend API (`onboarding@resend.dev`)**: **KEY VERIFIED (`HTTP 200` on `GET /domains`)**
   - No custom sending domain verified yet (`data: []`); Resend's sandbox sender can only deliver to the account owner's email until a custom domain is verified.
-- **Supabase Auth / PostgreSQL / RLS / Realtime**: **BLOCKED (placeholder URL)**
-  - `SUPABASE_URL` / `VITE_SUPABASE_URL` in the local `.env` files still contain `https://YOUR_PROJECT_ID.supabase.co`, so live Supabase Auth, SQL migration execution, RLS verification, Realtime subscriptions, and DB-backed Workflow A / Workflow B runs could not execute against a real project yet.
+- **Supabase Auth / PostgreSQL / RLS / Realtime (`fjthdyhttlzyzdjavcls.supabase.co`)**: **AUTH LIVE (`200 OK`), SCHEMA PENDING MIGRATIONS**
+  - Both local `.env` files are configured with the real project URL (`HAS_PLACEHOLDER: False`), and both local servers are running (`GET http://127.0.0.1:8000/api/health` → `200 ok 0.6.0`, `GET http://127.0.0.1:5173/` → `200`).
+  - `GET /auth/v1/health` returned `200 OK` (`GoTrue v2.201.0`).
+  - All 10 application tables (`profiles`, `projects`, `requirement_findings`, `questionnaires`, `questionnaire_access_tokens`, `questionnaire_responses`, `brief_versions`, `brief_access_tokens`, `client_approvals`, `notifications`) and both checked RPCs (`get_questionnaire_by_token`, `get_brief_by_token`) returned `404` (`PGRST205` / `PGRST202`), confirming the 4 ordered SQL migrations in `supabase/migrations/` must be executed in the Supabase SQL Editor before live database CRUD, RLS, and Realtime tests can run.
 
 ## 5. Honest Limitations & Unfinished Live Integrations
 
