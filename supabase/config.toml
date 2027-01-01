@@ -1,0 +1,17 @@
+project_id = "briefready"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+enable_signup = true
+
+[realtime]
+enabled = true

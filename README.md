@@ -2,11 +2,25 @@
 
 An AI-powered client intake, requirement engineering, and project scope finalisation platform for freelancers, developers, digital agencies, and small development teams.
 
-BriefReady turns vague client messages into evidence-backed, collaboratively clarified, and client-approved project briefs before development begins.
+BriefReady turns vague client messages into evidence-backed, collaboratively clarified, and client-approved project briefs before development begins. It is **not** a freelancing marketplace, directory, bidding platform, or payment processor.
 
-> **Status: Phase 1 (Foundation & Shell)**
->
-> This repository currently contains the monorepo foundation, design system, marketing landing page, responsive developer workspace shell, placeholder module routes, shared TypeScript types, and the FastAPI backend structure with a working `/api/health` endpoint. Database persistence, Gemini AI integration, authentication, and email notifications are planned for subsequent phases.
+---
+
+## Core Capabilities Implemented
+
+- **Two Entry Points**:
+  1. **Developer-initiated**: Paste a raw client message → Gemini requirement analysis (`EvidenceTrace`, `ScopeGuard`, `ConflictDetect`, `Clarity Priority Engine`, Readiness Score) → adaptive questionnaire → expiring client link → synchronised responses → editable brief → client approval & `ScopeLock`.
+  2. **Client-initiated**: Permanent public developer profile (`/p/:username`) with **Contact Developer** (external channel) and **Submit Project Requirements** (no registration required, rate-limited, honeypot-protected) saving directly to the developer's workspace.
+- **Auth & Persistence (Supabase PostgreSQL + RLS)**: Email/password registration, login, logout, protected `/app/*` routes, strict row-level ownership checks, live dashboard metrics, and Realtime subscriptions.
+- **AI Requirement Intelligence (FastAPI + Gemini + Custom Python Validators)**:
+  - `EvidenceTrace`: exact & normalized source quotation verification with clickable highlights.
+  - `ScopeGuard`: semantic support validation downgrading speculative or ungrounded claims even when a quote matches.
+  - `ConflictDetect`: deterministic contradiction rules merged with AI findings.
+  - `Clarity Priority Engine`: weighted ranking of clarification questions by blocker impact.
+  - Transparent category-weighted Readiness Score with explicit non-guarantee disclaimer.
+  - Multilingual verbatim quote preservation and prompt-injection detection.
+- **Adaptive Smart Questionnaires**: 13 input types (`dropdown`, `multi_select`, `checkbox`, `radio`, `text`, `textarea`, `number`, `budget`, `date`, `color`, `visual_preference`, `reference_url`, `comments`), live conditional visibility rules, **Visual Preference Selector** (minimalist, luxury, corporate, creative, dark, elegant), progress bar, review-before-submit, and SHA-256 expiring links.
+- **Project Brief Finalisation**: Editable brief versions, interactive deliverables checklist, copy/export Markdown, **ScopeLock** (immutable approved versions; edits require new drafts), **ScopeDiff** (added/removed/modified comparison with review flags and zero invented estimates), and modular Resend/Brevo email notification service with truthful delivery states.
 
 ---
 
@@ -14,100 +28,91 @@ BriefReady turns vague client messages into evidence-backed, collaboratively cla
 
 ```text
 BriefReady/
-├── frontend/                  # React + Vite + TypeScript + Tailwind CSS
+├── frontend/                  # React 18 + Vite + TypeScript + Tailwind CSS
 │   ├── src/
-│   │   ├── components/        # Reusable app & ui components
-│   │   ├── features/          # Feature-specific modules (landing preview, etc.)
-│   │   ├── hooks/             # Custom React hooks
-│   │   ├── layouts/           # Reusable page layouts (7 layouts)
-│   │   ├── lib/               # Utilities, nav config, illustrative sample data
+│   │   ├── components/        # Reusable UI + ProtectedRoute + questionnaire renderer
+│   │   ├── contexts/          # AuthContext (Supabase Auth)
+│   │   ├── features/          # Landing WorkspacePreview
+│   │   ├── hooks/             # useDocumentTitle, useRealtimeTable
+│   │   ├── layouts/           # 7 shared layouts
+│   │   ├── lib/               # Supabase client, nav config, illustrative landing data
 │   │   ├── pages/             # Route-level pages
-│   │   ├── services/          # API client layer
+│   │   ├── services/          # API & Supabase service clients
 │   │   └── types/             # Shared TypeScript interfaces
+│   ├── vercel.json            # Vercel SPA rewrite & security headers
 │   └── .env.example
 ├── backend/                   # Python + FastAPI + Pydantic
 │   ├── app/
-│   │   ├── api/routes/        # API routes (health endpoint in Phase 1)
-│   │   ├── core/              # Settings and config
-│   │   ├── prompts/           # Reserved for Gemini prompts (Phase 3)
-│   │   ├── schemas/           # Pydantic schemas
-│   │   ├── services/          # Reserved for AI & workflow services
-│   │   ├── tests/             # API tests
-│   │   └── validators/        # Reserved for custom validation rules
+│   │   ├── api/routes/        # health, projects, profiles, public_intake, analysis, questionnaires, tokens, briefs, notifications
+│   │   ├── core/              # config, security (JWT + SHA-256 tokens), rate_limit
+│   │   ├── prompts/           # Gemini requirement & questionnaire prompt templates
+│   │   ├── schemas/           # Strict Pydantic request/response schemas
+│   │   ├── services/          # supabase_client, gemini_service, requirement_engine, questionnaire_service, email_service, scope_diff
+│   │   ├── validators/        # evidence_trace, scope_guard, conflict_detect, clarity_priority, readiness_score, prompt_injection
+│   │   └── tests/             # pytest unit & end-to-end integration tests
+│   ├── render.yaml            # Render deployment blueprint
+│   ├── Procfile               # Railway/Procfile start command
 │   ├── requirements.txt
 │   └── .env.example
 ├── supabase/
-│   └── migrations/            # Reserved for PostgreSQL migrations (Phase 2)
+│   ├── config.toml            # Supabase CLI reference config
+│   └── migrations/            # 4 ordered PostgreSQL migrations + RLS + RPCs + Realtime
 ├── docs/
-│   └── architecture.md        # Architecture and roadmap overview
-└── .gitignore
+│   ├── architecture.md        # Architecture, API reference, and security model
+│   └── testing-and-qa.md      # QA verification results, limitations, AI disclosure
+└── AGENTS.md                  # Mandatory development & Git workflow
 ```
 
 ---
 
-## Getting Started
+## Local Setup
 
-### Prerequisites
+### 1. Supabase
+Apply the 4 migrations in `supabase/migrations/` in order:
+1. `20270101000001_initial_schema.sql`
+2. `20270101000002_rls_and_tokens.sql`
+3. `20270101000003_public_profile_fields.sql`
+4. `20270101000004_brief_tokens_and_realtime.sql`
 
-- **Node.js** 20+ (tested with Node 24)
-- **Python** 3.11+ (tested with Python 3.15)
-
-### 1. Frontend Setup
-
-```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev
-```
-
-*(On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm.ps1`, and `Copy-Item .env.example .env`.)*
-
-Frontend dev server runs at `http://localhost:5173`.
-
-### 2. Backend Setup
-
+### 2. Backend (FastAPI)
 ```bash
 cd backend
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env   # Populate SUPABASE_URL, SUPABASE_ANON_KEY, GEMINI_API_KEY, etc.
 uvicorn app.main:app --reload --port 8000
 ```
+API docs: `http://localhost:8000/docs` · Health: `GET http://localhost:8000/api/health`
 
-Health check endpoint: `GET http://localhost:8000/api/health`
-
-Interactive API docs: `http://localhost:8000/docs`
-
-### 3. Running Verification Checks
-
-Frontend:
+### 3. Frontend (React + Vite)
 ```bash
 cd frontend
-npm run typecheck
-npm run build
+cp .env.example .env   # Populate VITE_API_BASE_URL, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+npm install
+npm run dev
 ```
+*(Use `npm.cmd` on Windows PowerShell if script execution policy blocks `npm.ps1`.)*
 
-Backend:
+---
+
+## Deployment
+
+- **Frontend (Vercel)**: Deploy `frontend/` using [frontend/vercel.json](frontend/vercel.json) with `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` (never add server-side keys).
+- **Backend (Render / Railway)**: Use [backend/render.yaml](backend/render.yaml) or [backend/Procfile](backend/Procfile) and configure `CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `EMAIL_PROVIDER`, `RESEND_API_KEY` / `BREVO_API_KEY`, and `NOTIFICATION_FROM_EMAIL`.
+- **Database (Supabase)**: Run the 4 SQL migrations in `supabase/migrations/`.
+
+---
+
+## Verification Commands
+
 ```bash
-cd backend
-pytest
+# Backend
+cd backend && .venv/Scripts/python -m pytest -v
+
+# Frontend
+cd frontend && npm run typecheck && npm run build
 ```
 
----
-
-## Environment Variables
-
-Copy `.env.example` to `.env` in both `frontend/` and `backend/`. Never commit real secrets.
-
-- `frontend/.env.example`: `VITE_API_BASE_URL`, optional future `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
-- `backend/.env.example`: `APP_ENV`, `CORS_ORIGINS`, and server-side placeholders for `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and email provider keys.
-
----
-
-## Planned Architecture (Subsequent Phases)
-
-- **Developer-initiated workflow**: Paste client message → AI requirement extraction (`EvidenceTrace`, `ScopeGuard`, `ConflictDetect`, `Feasibility Check`, Readiness Score) → Adaptive client questionnaire → Synchronised responses → Editable brief, `ScopeLock`, and `ScopeDiff`.
-- **Client-initiated workflow**: Permanent public BriefReady developer profile → Direct project submission or external contact links → AI-generated questionnaire → Structured enquiry in the developer workspace.
+See [docs/testing-and-qa.md](docs/testing-and-qa.md) for verified test results, security audit findings, known limitations, and honest AI-assisted development disclosure.
