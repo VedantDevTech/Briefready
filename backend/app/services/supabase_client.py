@@ -102,3 +102,58 @@ def rest_request(
     if response.status_code == 204 or not response.content:
         return None
     return response.json()
+
+
+def service_rest_request(
+    settings: Settings,
+    method: str,
+    path: str,
+    *,
+    params: dict[str, str] | None = None,
+    json_body: Any = None,
+    prefer: str | None = None,
+) -> Any:
+    """Execute a privileged PostgREST/RPC call strictly server-side using SUPABASE_SERVICE_ROLE_KEY.
+
+    Used only for backend-verified operations (such as HMAC-signed public AI intake submission).
+    """
+    service_key = settings.supabase_service_role_key.strip()
+    if not settings.supabase_url.strip() or not service_key:
+        raise SupabaseClientError(
+            503,
+            "SUPABASE_SERVICE_ROLE_KEY is not configured on the backend.",
+        )
+    headers: dict[str, str] = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    url = f"{_base_url(settings)}/rest/v1/{path.lstrip('/')}"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            response = client.request(
+                method=method,
+                url=url,
+                headers=headers,
+                params=params,
+                json=json_body,
+            )
+    except httpx.HTTPError as exc:
+        raise SupabaseClientError(502, f"Unable to reach Supabase database API: {exc}") from exc
+
+    if response.status_code >= 400:
+        detail = "Privileged database request failed."
+        try:
+            err_payload = response.json()
+            if isinstance(err_payload, dict) and err_payload.get("message"):
+                detail = str(err_payload["message"])
+        except ValueError:
+            pass
+        raise SupabaseClientError(response.status_code, detail)
+
+    if response.status_code == 204 or not response.content:
+        return None
+    return response.json()

@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { getPublicAppOrigin } from '@/lib/urls'
 import {
   getMyProfile,
   updateMyProfile,
@@ -78,7 +79,7 @@ export function PublicProfileSettingsPage() {
 
   const currentHandle = watch('handle')
   const isPublic = watch('is_public')
-  const publicUrl = currentHandle ? `${window.location.origin}/p/${currentHandle}` : ''
+  const publicUrl = currentHandle ? `${getPublicAppOrigin()}/p/${currentHandle}` : ''
 
   useEffect(() => {
     if (!user) return

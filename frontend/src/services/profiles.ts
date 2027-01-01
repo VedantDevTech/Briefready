@@ -170,6 +170,7 @@ export interface PublicAiIntakeGenerated {
     description: string
     questions: QuestionnaireQuestionSchema[]
   }
+  intake_signature: string
 }
 
 export async function analyseAndGeneratePublicIntake(
@@ -215,6 +216,7 @@ export async function completePublicAiIntake(
     questionnaire_title: string
     questionnaire_description: string
     questions: QuestionnaireQuestionSchema[]
+    intake_signature: string
     answers: Record<string, unknown>
     skipped_question_ids: string[]
     unanswered_question_ids: string[]

@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # Default expiry for generated questionnaire / brief access tokens (hours)
     questionnaire_token_ttl_hours: int = 168
 
+    # Optional dedicated HMAC secret for signing server-generated public AI intake bundles
+    # (falls back to SUPABASE_SERVICE_ROLE_KEY strictly server-side if unset)
+    intake_signing_secret: str = Field(default="")
+
+    @property
+    def effective_signing_secret(self) -> str:
+        return self.intake_signing_secret.strip() or self.supabase_service_role_key.strip()
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

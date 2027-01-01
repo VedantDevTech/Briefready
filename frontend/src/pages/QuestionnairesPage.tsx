@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { getPublicAppOrigin } from '@/lib/urls'
 import { listProjects, type ProjectRecord } from '@/services/projects'
 import {
   createShareToken,
@@ -142,7 +143,7 @@ export function QuestionnairesPage() {
         max_uses: 1,
         access_token: session.access_token,
       })
-      const url = `${window.location.origin}/q/${tokenResp.access_token}`
+      const url = `${getPublicAppOrigin()}/q/${tokenResp.access_token}`
       setShareLink(url)
       setNotice(
         `Expiring link created (expires ${new Date(tokenResp.expires_at).toLocaleString()}). Copy it now — the token is only shown once.`,

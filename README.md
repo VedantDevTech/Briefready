@@ -6,10 +6,18 @@ BriefReady is an AI-powered client intake, requirement engineering, and project 
 
 ## Live Deployment (Microsoft Azure — Free Tier)
 
+- **Custom Domain (configured via Cloudflare CNAME)**: `https://briefready.vedantai.me` → `kind-cliff-0e3ccf800.3.azurestaticapps.net`
 - **Frontend (Azure Static Web Apps — Free, East Asia)**: https://kind-cliff-0e3ccf800.3.azurestaticapps.net
 - **Backend API (Azure App Service — Linux F1 Free, Python 3.12, East Asia)**: https://briefready-api-vd.azurewebsites.net
 - **Health Check**: https://briefready-api-vd.azurewebsites.net/api/health
 - **Estimated Azure Cost**: **\$0.00 / month** (Free SKUs only)
+
+### Cloudflare DNS & Cold-Start Prevention
+- **Cloudflare DNS record** for `vedantai.me`: `CNAME` · Name: `briefready` · Target: `kind-cliff-0e3ccf800.3.azurestaticapps.net` · Proxy: **DNS only (grey cloud)** until Azure issues the free managed TLS certificate.
+- **UptimeRobot (Free, 5-min HTTP monitors)**:
+  - `https://briefready-api-vd.azurewebsites.net/api/health`
+  - `https://briefready.vedantai.me`
+- **Frontend background warm-up**: non-blocking `GET /api/health` on app load (`src/lib/warmup.ts`). Landing page stays completely independent of backend availability.
 
 ---
 

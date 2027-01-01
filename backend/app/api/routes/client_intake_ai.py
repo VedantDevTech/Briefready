@@ -1,4 +1,4 @@
-"""Client-initiated AI intake routes: analyse -> adaptive questionnaire -> atomic brief sync."""
+"""Client-initiated AI intake routes with HMAC-signed analysis bundles & anti-tampering protection."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import public_ai_limiter, public_enquiry_limiter
+from app.core.security import sign_intake_bundle, verify_intake_bundle
 from app.schemas.briefs import EmailNotificationRequest
 from app.schemas.questionnaire import QuestionnaireQuestionSchema
 from app.services.brief_sync import build_synced_draft_brief
@@ -16,7 +17,11 @@ from app.services.email_service import send_email_notification
 from app.services.gemini_service import GeminiServiceError, analyse_with_gemini
 from app.services.questionnaire_service import generate_questionnaire_with_gemini
 from app.services.requirement_engine import validate_and_enrich_analysis
-from app.services.supabase_client import SupabaseClientError, rest_request
+from app.services.supabase_client import (
+    SupabaseClientError,
+    rest_request,
+    service_rest_request,
+)
 
 router = APIRouter(prefix="/public/p", tags=["client-intake-ai"])
 
@@ -34,11 +39,12 @@ class PublicAiCompleteRequest(BaseModel):
     client_email: str = Field(..., min_length=5, max_length=254)
     project_title: str = Field(..., min_length=3, max_length=160)
     original_message: str = Field(..., min_length=15, max_length=15000)
-    readiness_score: int | None = Field(default=None, ge=0, le=100)
+    readiness_score: int = Field(..., ge=0, le=100)
     findings: list[dict[str, Any]] = Field(default_factory=list)
     questionnaire_title: str = Field(default="Client Intake Questionnaire", max_length=160)
     questionnaire_description: str = Field(default="", max_length=600)
     questions: list[QuestionnaireQuestionSchema] = Field(default_factory=list)
+    intake_signature: str = Field(..., min_length=32, max_length=128)
     answers: dict[str, Any] = Field(default_factory=dict)
     skipped_question_ids: list[str] = Field(default_factory=list)
     unanswered_question_ids: list[str] = Field(default_factory=list)
@@ -68,6 +74,25 @@ def _check_public_profile(settings: Settings, username: str) -> None:
         )
 
 
+def _canonical_bundle(
+    *,
+    username: str,
+    original_message: str,
+    readiness_score: int,
+    findings: list[dict[str, Any]],
+    questionnaire_title: str,
+    questions: list[dict[str, Any]],
+) -> dict[str, object]:
+    return {
+        "username": username.strip().lower(),
+        "original_message": original_message.strip(),
+        "readiness_score": readiness_score,
+        "findings": findings,
+        "questionnaire_title": questionnaire_title,
+        "questions": questions,
+    }
+
+
 @router.post("/{username}/analyse-and-generate")
 def public_analyse_and_generate(
     username: str,
@@ -75,7 +100,7 @@ def public_analyse_and_generate(
     request: Request,
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    """Analyse an unauthenticated client request with Gemini and return an adaptive questionnaire."""
+    """Analyse an unauthenticated client request with Gemini and return a server-signed questionnaire."""
     _check_honeypot(payload.website)
     client_ip = request.client.host if request.client else "unknown"
     rate_key = f"ai:{client_ip}:{username.strip().lower()}"
@@ -87,13 +112,13 @@ def public_analyse_and_generate(
 
     _check_public_profile(settings, username)
 
+    description = payload.project_description.strip()
     try:
-        raw_analysis = analyse_with_gemini(settings, payload.project_description.strip())
+        raw_analysis = analyse_with_gemini(settings, description)
     except GeminiServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
-    analysis = validate_and_enrich_analysis(raw_analysis, payload.project_description.strip())
-
+    analysis = validate_and_enrich_analysis(raw_analysis, description)
     unresolved = [
         f"[{item.category}] {item.statement}"
         for item in (analysis.unclear_requirements + analysis.missing_requirements)
@@ -126,6 +151,19 @@ def public_analyse_and_generate(
             + analysis.missing_requirements
         )
     ]
+    questions_payload = [q.model_dump() for q in questionnaire.questions]
+
+    signature = sign_intake_bundle(
+        settings,
+        _canonical_bundle(
+            username=username,
+            original_message=description,
+            readiness_score=analysis.readiness.score,
+            findings=findings_payload,
+            questionnaire_title=questionnaire.title,
+            questions=questions_payload,
+        ),
+    )
 
     return {
         "detected_language": analysis.detected_language,
@@ -136,6 +174,7 @@ def public_analyse_and_generate(
         "readiness_disclaimer": analysis.readiness.disclaimer,
         "findings": findings_payload,
         "questionnaire": questionnaire.model_dump(),
+        "intake_signature": signature,
     }
 
 
@@ -146,7 +185,7 @@ def complete_public_ai_intake(
     request: Request,
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    """Atomically save project, findings, questionnaire answers, auto-synced draft brief, and notification."""
+    """Verify server HMAC signature, reconcile draft brief, and persist atomically via service_role."""
     _check_honeypot(payload.website)
     client_ip = request.client.host if request.client else "unknown"
     rate_key = f"submit:{client_ip}:{username.strip().lower()}"
@@ -154,6 +193,21 @@ def complete_public_ai_intake(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many submissions recently. Please wait a few minutes and try again.",
+        )
+
+    questions_payload = [q.model_dump() for q in payload.questions]
+    bundle = _canonical_bundle(
+        username=username,
+        original_message=payload.original_message,
+        readiness_score=payload.readiness_score,
+        findings=payload.findings,
+        questionnaire_title=payload.questionnaire_title,
+        questions=questions_payload,
+    )
+    if not verify_intake_bundle(settings, bundle, payload.intake_signature):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Analysis payload integrity verification failed. Please regenerate the questionnaire.",
         )
 
     answers_envelope = {
@@ -166,9 +220,7 @@ def complete_public_ai_intake(
     synced_brief = build_synced_draft_brief(
         project={"original_message": payload.original_message},
         findings=payload.findings,
-        questionnaires=[
-            {"id": "intake-q", "questions": [q.model_dump() for q in payload.questions]}
-        ],
+        questionnaires=[{"id": "intake-q", "questions": questions_payload}],
         responses=[
             {
                 "questionnaire_id": "intake-q",
@@ -179,7 +231,7 @@ def complete_public_ai_intake(
     )
 
     try:
-        result = rest_request(
+        result = service_rest_request(
             settings,
             "POST",
             "rpc/complete_public_ai_intake",
@@ -194,7 +246,7 @@ def complete_public_ai_intake(
                 "p_findings": payload.findings,
                 "p_questionnaire_title": payload.questionnaire_title,
                 "p_questionnaire_description": payload.questionnaire_description,
-                "p_questions": [q.model_dump() for q in payload.questions],
+                "p_questions": questions_payload,
                 "p_answers": answers_envelope,
                 "p_brief_summary": synced_brief.summary,
                 "p_brief_content": synced_brief.content.model_dump(),
@@ -206,23 +258,31 @@ def complete_public_ai_intake(
         mapped = 404 if exc.status_code == 404 or "not found" in exc.detail.lower() else exc.status_code
         raise HTTPException(status_code=mapped, detail=exc.detail) from exc
 
-    # Truthful, non-blocking client confirmation email attempt via Resend/Brevo
-    email_result = send_email_notification(
-        settings,
-        EmailNotificationRequest(
-            recipient_email=payload.client_email.strip(),
-            template="response_submitted",
-            subject=f"BriefReady received your project enquiry: {payload.project_title.strip()}",
-            body_text=(
-                f"Hi {payload.client_name.strip()},\n\n"
-                f"Your project details and questionnaire answers for \"{payload.project_title.strip()}\" "
-                "have been delivered securely to the developer. Unanswered or undecided items remain marked "
-                "\"To be confirmed\"."
+    is_duplicate = isinstance(result, dict) and bool(result.get("duplicate"))
+    email_result = None
+    if not is_duplicate:
+        email_result = send_email_notification(
+            settings,
+            EmailNotificationRequest(
+                recipient_email=payload.client_email.strip(),
+                template="response_submitted",
+                subject=f"BriefReady received your project enquiry: {payload.project_title.strip()}",
+                body_text=(
+                    f"Hi {payload.client_name.strip()},\n\n"
+                    f"Your project details and questionnaire answers for \"{payload.project_title.strip()}\" "
+                    "have been delivered securely to the developer. Unanswered or undecided items remain marked "
+                    "\"To be confirmed\"."
+                ),
             ),
-        ),
-    )
+        ).model_dump()
+    else:
+        email_result = {
+            "status": "skipped_duplicate",
+            "provider": settings.email_provider,
+            "detail": "Duplicate submission detected; confirmation email not sent again.",
+        }
 
     return {
         **(result if isinstance(result, dict) else {"result": result}),
-        "email_delivery": email_result.model_dump(),
+        "email_delivery": email_result,
     }

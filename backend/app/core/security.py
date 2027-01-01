@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import json
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -42,6 +44,30 @@ def generate_access_token(ttl_hours: int | None = None) -> tuple[str, str, datet
 def hash_access_token(raw_token: str) -> str:
     """Compute SHA-256 hex digest for a raw questionnaire access token."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def sign_intake_bundle(settings: Settings, bundle: dict[str, object]) -> str:
+    """Create a server-side HMAC-SHA256 signature over canonicalized AI intake data.
+
+    Prevents public clients from tampering with findings, evidence, readiness score,
+    original message, or generated questionnaire schema before final submission.
+    """
+    secret = settings.effective_signing_secret
+    if not secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Server signing secret is not configured. Set INTAKE_SIGNING_SECRET or SUPABASE_SERVICE_ROLE_KEY.",
+        )
+    canonical = json.dumps(bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+
+
+def verify_intake_bundle(settings: Settings, bundle: dict[str, object], provided_signature: str) -> bool:
+    """Verify an HMAC-SHA256 intake bundle signature in constant time."""
+    if not provided_signature:
+        return False
+    expected = sign_intake_bundle(settings, bundle)
+    return hmac.compare_digest(expected, provided_signature.strip())
 
 
 def require_authenticated_user(

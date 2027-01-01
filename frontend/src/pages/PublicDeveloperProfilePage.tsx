@@ -171,6 +171,7 @@ export function PublicDeveloperProfilePage() {
         questionnaire_title: generated.questionnaire.title,
         questionnaire_description: generated.questionnaire.description,
         questions: generated.questionnaire.questions,
+        intake_signature: generated.intake_signature,
         answers: data.answers,
         skipped_question_ids: data.skipped_question_ids,
         unanswered_question_ids: data.unanswered_question_ids,

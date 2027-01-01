@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { getPublicAppOrigin } from '@/lib/urls'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import {
   getProjectById,
@@ -235,7 +236,7 @@ export function ProjectWorkspacePage() {
     setError(null)
     try {
       const token = await createBriefReviewToken(projectId, activeBrief.id, session.access_token)
-      const url = `${window.location.origin}/brief/${token.access_token}`
+      const url = `${getPublicAppOrigin()}/brief/${token.access_token}`
       setReviewUrl(url)
       setNotice('Secure client brief review link generated. Copy it now — shown once.')
     } catch (err: unknown) {

@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { warmupBackendInBackground } from '@/lib/warmup'
 
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
@@ -48,6 +49,10 @@ function LegacyProfileRedirect() {
 }
 
 export default function App() {
+  useEffect(() => {
+    warmupBackendInBackground()
+  }, [])
+
   return (
     <AuthProvider>
       <BrowserRouter>
