@@ -297,9 +297,19 @@ cd Briefready
 
 ## Current Scope and Future Roadmap
 
-**Current MVP Scope:** All core workflows — live Gemini analysis with structured outputs, adaptive questionnaires, Visual Preference Selector, Supabase-backed guest demo sharing, structured View/Edit briefs, ScopeLock, ScopeDiff, public developer profiles, and Realtime in-app notifications — are implemented and deployed live on Azure Free tier. External email delivery currently uses Resend's sandbox sender until a custom sending domain is verified, and automated GitHub Actions push deployments await repository secret configuration (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
+**Current MVP Scope:** All core workflows — live Gemini analysis with structured outputs, adaptive questionnaires, Visual Preference Selector, Supabase-backed guest demo sharing, structured View/Edit briefs, ScopeLock, ScopeDiff, public developer profiles, and Realtime in-app notifications — are implemented and deployed live on Azure Free tier.
+
+**Settings & Configuration:** Developers can manage their public profile slug, skills, services, portfolio URL, and external contact channels from the workspace, while platform settings (API keys, CORS origins, Supabase Auth redirect URLs, email provider keys, and custom domain DNS) are kept strictly server-side. External email delivery currently uses Resend's sandbox sender until a custom sending domain is verified, and automated GitHub Actions push deployments await repository secret configuration (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
 
 <img src="docs/assets/infographics/future-roadmap.svg" alt="BriefReady Future Roadmap" width="100%" />
+
+### Future Scope
+
+- **Verified Custom Email Domain:** Complete Resend domain verification for automated external delivery of questionnaire invitations, clarification requests, response alerts, and brief approval emails.
+- **Scale & Reliability:** Migrate rate limiting to Redis for multi-replica deployments and add automated Playwright end-to-end browser checks in CI.
+- **Rich Exports & Visual Rule Builder:** Add PDF brief exports alongside Markdown and a drag-and-drop conditional logic editor inside the questionnaire builder.
+- **Team Workspaces & Integrations:** Introduce multi-user agency roles (RBAC), Linear/Jira issue syncing, and signed scope-change webhooks.
+- **Voice & Document Intake:** Support uploading PDFs, proposal notes, and voice-to-text client transcripts directly into the requirement validation pipeline.
 
 <div align="right"><a href="#top">↑ Back to Top</a></div>
 
