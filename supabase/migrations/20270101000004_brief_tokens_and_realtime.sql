@@ -56,7 +56,7 @@ create or replace function public.get_brief_by_token(p_raw_token text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_hash text;
@@ -110,7 +110,7 @@ create or replace function public.submit_brief_decision(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_hash text;

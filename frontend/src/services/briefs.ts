@@ -52,6 +52,21 @@ export async function createBriefVersion(
   return (await resp.json()) as BriefVersionRecord
 }
 
+export async function syncBriefFromResponses(
+  projectId: string,
+  accessToken: string,
+): Promise<BriefVersionRecord> {
+  const resp = await fetch(`${API_BASE_URL}/projects/${projectId}/briefs/sync-from-responses`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+  })
+  if (!resp.ok) throw new Error(await parseError(resp, 'Unable to sync brief from client responses.'))
+  return (await resp.json()) as BriefVersionRecord
+}
+
 export async function updateBriefVersion(
   projectId: string,
   briefId: string,

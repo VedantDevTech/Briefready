@@ -34,6 +34,7 @@ import {
   createBriefVersion,
   fetchScopeDiff,
   listBriefVersions,
+  syncBriefFromResponses,
   updateBriefVersion,
 } from '@/services/briefs'
 import type {
@@ -180,6 +181,25 @@ export function ProjectWorkspacePage() {
       setNotice(`Created new draft version v${created.version_number}.`)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to create draft version.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleSyncFromResponses = async () => {
+    if (!projectId || !session?.access_token) return
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const created = await syncBriefFromResponses(projectId, session.access_token)
+      setBriefs((prev) => [created, ...prev])
+      hydrateBrief(created)
+      setNotice(
+        `Synced verified findings and client responses into new draft v${created.version_number}. Unanswered items remain marked To be confirmed.`,
+      )
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to sync from client responses.')
     } finally {
       setSaving(false)
     }
@@ -368,10 +388,15 @@ export function ProjectWorkspacePage() {
                 Approved versions are immutable. Subsequent edits always create a new draft version.
               </CardDescription>
             </div>
-            <Button type="button" size="sm" disabled={saving} onClick={() => handleCreateDraft(Boolean(activeBrief))}>
-              <Plus className="h-4 w-4" />
-              {activeBrief ? 'New Draft Version' : 'Create Brief Draft'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={handleSyncFromResponses}>
+                Sync from responses
+              </Button>
+              <Button type="button" size="sm" disabled={saving} onClick={() => handleCreateDraft(Boolean(activeBrief))}>
+                <Plus className="h-4 w-4" />
+                {activeBrief ? 'New Draft Version' : 'Create Brief Draft'}
+              </Button>
+            </div>
           </div>
 
           {briefs.length > 0 && (

@@ -23,6 +23,7 @@ from app.schemas.briefs import (
     EmailNotificationRequest,
     ScopeDiffResponse,
 )
+from app.services.brief_sync import build_synced_draft_brief
 from app.services.email_service import send_email_notification
 from app.services.scope_diff import compute_scope_diff
 from app.services.supabase_client import SupabaseClientError, rest_request
@@ -230,6 +231,133 @@ def get_scope_diff(
         )
 
     return compute_scope_diff(by_version[from_version], by_version[to_version])
+
+
+@router.post(
+    "/projects/{project_id}/briefs/sync-from-responses",
+    response_model=BriefVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def sync_brief_from_client_responses(
+    project_id: str,
+    user: AuthenticatedUser = Depends(require_authenticated_user),
+    settings: Settings = Depends(get_settings),
+) -> BriefVersionResponse:
+    """Create a new draft brief version combining verified findings and submitted client answers.
+
+    Never overwrites locked approved brief versions and preserves source provenance
+    and unanswered/unresolved decisions as 'To be confirmed'.
+    """
+    try:
+        projects = rest_request(
+            settings,
+            "GET",
+            "projects",
+            bearer_token=user.access_token,
+            params={
+                "select": "*",
+                "id": f"eq.{project_id}",
+                "owner_id": f"eq.{user.user_id}",
+            },
+        )
+        if not projects:
+            raise HTTPException(status_code=404, detail="Project not found.")
+
+        findings = (
+            rest_request(
+                settings,
+                "GET",
+                "requirement_findings",
+                bearer_token=user.access_token,
+                params={
+                    "select": "*",
+                    "project_id": f"eq.{project_id}",
+                    "owner_id": f"eq.{user.user_id}",
+                },
+            )
+            or []
+        )
+        questionnaires = (
+            rest_request(
+                settings,
+                "GET",
+                "questionnaires",
+                bearer_token=user.access_token,
+                params={
+                    "select": "id,questions",
+                    "project_id": f"eq.{project_id}",
+                    "owner_id": f"eq.{user.user_id}",
+                },
+            )
+            or []
+        )
+        responses = (
+            rest_request(
+                settings,
+                "GET",
+                "questionnaire_responses",
+                bearer_token=user.access_token,
+                params={
+                    "select": "*",
+                    "project_id": f"eq.{project_id}",
+                    "owner_id": f"eq.{user.user_id}",
+                    "order": "submitted_at.asc",
+                },
+            )
+            or []
+        )
+        existing = (
+            rest_request(
+                settings,
+                "GET",
+                "brief_versions",
+                bearer_token=user.access_token,
+                params={
+                    "select": "version_number",
+                    "project_id": f"eq.{project_id}",
+                    "owner_id": f"eq.{user.user_id}",
+                    "order": "version_number.desc",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
+    except SupabaseClientError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    draft_payload = build_synced_draft_brief(
+        project=projects[0],
+        findings=findings,
+        questionnaires=questionnaires,
+        responses=responses,
+    )
+    next_version = (int(existing[0]["version_number"]) + 1) if existing else 1
+    body = {
+        "project_id": project_id,
+        "owner_id": user.user_id,
+        "version_number": next_version,
+        "summary": draft_payload.summary,
+        "content": draft_payload.content.model_dump(),
+        "deliverables": [d.model_dump() for d in draft_payload.deliverables],
+        "acceptance_criteria": draft_payload.acceptance_criteria,
+        "status": "draft",
+        "is_locked": False,
+    }
+    try:
+        rows = rest_request(
+            settings,
+            "POST",
+            "brief_versions",
+            bearer_token=user.access_token,
+            json_body=body,
+            prefer="return=representation",
+        )
+    except SupabaseClientError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    if not rows:
+        raise HTTPException(status_code=500, detail="Failed to create synced draft brief.")
+    return BriefVersionResponse(**rows[0])
 
 
 @router.post(
