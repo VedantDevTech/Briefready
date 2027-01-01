@@ -52,13 +52,29 @@ Executed against the locally configured `.env` files (without printing or commit
     - Unauthenticated enquiry saved under the published developer account; live dashboard stats reported `total_projects=2`, `unread_notifs=3`, `responses=1`.
 - **Reliability fix applied**: Added exponential-style retry backoff (up to 2 retries on transient HTTP `503` / timeout) to both `gemini_service.py` and `questionnaire_service.py`.
 
-## 5. Honest Limitations & Unfinished Live Integrations
+## 5. Live Microsoft Azure Deployment Results
 
-- Live **Supabase** project URL (`https://<project-ref>.supabase.co`) and applied migrations are still required before running live Workflow A & Workflow B tests end-to-end against a real PostgreSQL instance.
-- Live deployment to Vercel / Render / Supabase has **not** been executed in this environment; deployment configs (`frontend/vercel.json`, `backend/render.yaml`, `backend/Procfile`, `supabase/config.toml`) are ready for deployment once credentials are supplied.
-- **In-memory rate limiter**: `SlidingWindowRateLimiter` works cleanly for a single FastAPI worker; multi-replica production deployments should back it with Redis or Supabase/Upstash.
-- **Client-side bundle warning**: Vite reports a chunk-size advisory (`> 500 kB` minified) due to `@supabase/supabase-js` and icons bundled together; route-level code splitting with `React.lazy` is a recommended future optimization.
-- **Visual questionnaire builder**: Developers can edit titles, descriptions, status, required flags, and labels in Phase 4; drag-and-drop question reordering and conditional-rule UI editing are planned enhancements.
+- **Subscription**: `Azure for Students` (allowed policy region: `eastasia`).
+- **Resource Group**: `briefready-rg`.
+- **Frontend — Azure Static Web Apps (`Free` SKU, East Asia)**:
+  - URL: `https://kind-cliff-0e3ccf800.3.azurestaticapps.net`
+  - Verified direct SPA fallback `HTTP 200` on `/`, `/signin`, `/signup`, `/app`, `/p/alex-dev`, `/q/sample`, and `/brief/sample`.
+- **Backend — Azure App Service (`Linux F1 Free`, Python 3.12, East Asia)**:
+  - URL: `https://briefready-api-vd.azurewebsites.net`
+  - Startup command: `python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`
+  - `HTTPS Only` enabled; secrets stored strictly in Azure App Service Application Settings.
+  - Verified `GET /api/health` → `200 OK` with `Access-Control-Allow-Origin: https://kind-cliff-0e3ccf800.3.azurestaticapps.net`.
+- **Estimated Azure cost**: **\$0.00 / month** (Free SKUs only; no paid resources created).
+- **Brief reconciliation fixes verified**: `pytest -v` → **`37 passed in 4.64s`** (never promotes ambiguous raw messages into confirmed scope; keeps undecided/conflicting answers unresolved; reconciles explicitly answered categories).
+
+## 6. Remaining Manual Setup & Known Limitations
+
+- Add `https://kind-cliff-0e3ccf800.3.azurestaticapps.net` to **Supabase Dashboard → Authentication → URL Configuration** (`Site URL` and `Redirect URLs`).
+- Populate GitHub Actions secrets (`AZURE_STATIC_WEB_APPS_API_TOKEN`, `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `AZURE_WEBAPP_PUBLISH_PROFILE`) and repo variable `AZURE_WEBAPP_NAME=briefready-api-vd` so future pushes auto-deploy via `.github/workflows/`.
+- Resend custom sending domain is not yet verified (`onboarding@resend.dev` sends only to the account owner's email).
+- F1 Linux free tier sleeps after inactivity (expect occasional cold starts on the first backend request).
+- **In-memory rate limiter**: `SlidingWindowRateLimiter` works cleanly for a single worker; multi-replica production deployments should use Redis.
+- **Client-side bundle warning**: Vite reports a chunk-size advisory (`> 500 kB` minified); route-level `React.lazy` code splitting is a recommended optimization.
 
 ## 6. Future Roadmap
 

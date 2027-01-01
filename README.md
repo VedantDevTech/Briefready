@@ -39,7 +39,7 @@ BriefReady/
 │   │   ├── pages/             # Route-level pages
 │   │   ├── services/          # API & Supabase service clients
 │   │   └── types/             # Shared TypeScript interfaces
-│   ├── vercel.json            # Vercel SPA rewrite & security headers
+│   ├── staticwebapp.config.json # Azure Static Web Apps SPA rewrite & security headers
 │   └── .env.example
 ├── backend/                   # Python + FastAPI + Pydantic
 │   ├── app/
@@ -47,13 +47,14 @@ BriefReady/
 │   │   ├── core/              # config, security (JWT + SHA-256 tokens), rate_limit
 │   │   ├── prompts/           # Gemini requirement & questionnaire prompt templates
 │   │   ├── schemas/           # Strict Pydantic request/response schemas
-│   │   ├── services/          # supabase_client, gemini_service, requirement_engine, questionnaire_service, email_service, scope_diff
+│   │   ├── services/          # supabase_client, gemini_service, requirement_engine, questionnaire_service, brief_sync, email_service, scope_diff
 │   │   ├── validators/        # evidence_trace, scope_guard, conflict_detect, clarity_priority, readiness_score, prompt_injection
 │   │   └── tests/             # pytest unit & end-to-end integration tests
-│   ├── render.yaml            # Render deployment blueprint
-│   ├── Procfile               # Railway/Procfile start command
 │   ├── requirements.txt
 │   └── .env.example
+├── .github/workflows/
+│   ├── azure-static-web-apps.yml     # Frontend CI/CD to Azure Static Web Apps (Free)
+│   └── azure-app-service-backend.yml # Backend CI/CD to Azure App Service (Linux F1 Free)
 ├── supabase/
 │   ├── config.toml            # Supabase CLI reference config
 │   └── migrations/            # 4 ordered PostgreSQL migrations + RLS + RPCs + Realtime
@@ -97,11 +98,21 @@ npm run dev
 
 ---
 
-## Deployment
+## Deployment (Microsoft Azure — Free Tier)
 
-- **Frontend (Vercel)**: Deploy `frontend/` using [frontend/vercel.json](frontend/vercel.json) with `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` (never add server-side keys).
-- **Backend (Render / Railway)**: Use [backend/render.yaml](backend/render.yaml) or [backend/Procfile](backend/Procfile) and configure `CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `EMAIL_PROVIDER`, `RESEND_API_KEY` / `BREVO_API_KEY`, and `NOTIFICATION_FROM_EMAIL`.
-- **Database (Supabase)**: Run the 4 SQL migrations in `supabase/migrations/`.
+- **Resource Group**: `briefready-rg` (`Azure for Students` subscription, allowed region: `eastasia`).
+- **Frontend (Azure Static Web Apps — Free SKU)**:
+  - Live URL: `https://kind-cliff-0e3ccf800.3.azurestaticapps.net`
+  - Config: [frontend/staticwebapp.config.json](frontend/staticwebapp.config.json) (SPA fallback + security headers)
+  - CI/CD: [.github/workflows/azure-static-web-apps.yml](.github/workflows/azure-static-web-apps.yml)
+  - Build-time GitHub Secrets: `AZURE_STATIC_WEB_APPS_API_TOKEN`, `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- **Backend (Azure App Service — Linux F1 Free SKU, Python 3.12)**:
+  - Live URL: `https://briefready-api-vd.azurewebsites.net`
+  - Startup command: `python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`
+  - CI/CD: [.github/workflows/azure-app-service-backend.yml](.github/workflows/azure-app-service-backend.yml)
+  - Configure `CORS_ORIGINS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `EMAIL_PROVIDER`, `RESEND_API_KEY` / `BREVO_API_KEY`, and `NOTIFICATION_FROM_EMAIL` in Azure App Service Application Settings.
+- **Database (Supabase)**: Run the 4 ordered SQL migrations in `supabase/migrations/` and add `https://kind-cliff-0e3ccf800.3.azurestaticapps.net` to Supabase Auth **Site URL** / **Redirect URLs**.
+- **Estimated Azure cost**: **\$0.00 / month** (Free SKUs only; F1 Linux free tier sleeps after inactivity, so expect occasional cold starts).
 
 ---
 
