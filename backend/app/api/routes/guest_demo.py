@@ -31,16 +31,19 @@ class GuestAnalyseRequest(BaseModel):
 
 
 class GuestQuestionnaireRequest(BaseModel):
-    project_title: str = Field(default="Guest Demo Project", max_length=160)
-    project_category: str = Field(default="Web / Software Project", max_length=120)
-    unresolved_requirements: list[str] = Field(default_factory=list, max_length=25)
+    project_title: str = Field(default="Project Clarification", max_length=160)
+    project_category: str = Field(default="", max_length=120)
+    original_message: str = Field(default="", max_length=6000)
+    confirmed_requirements: list[str] = Field(default_factory=list, max_length=30)
+    unresolved_requirements: list[str] = Field(default_factory=list, max_length=30)
+    contradictions: list[str] = Field(default_factory=list, max_length=20)
     include_visual_preferences: bool = True
 
 
 class GuestShareCreateRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=160)
     description: str = Field(default="", max_length=600)
-    questions: list[QuestionnaireQuestionSchema] = Field(..., min_length=1, max_length=25)
+    questions: list[QuestionnaireQuestionSchema] = Field(..., min_length=1, max_length=40)
 
 
 class GuestShareSubmitRequest(BaseModel):
@@ -109,10 +112,13 @@ def guest_demo_questionnaire(
     try:
         return generate_questionnaire_with_gemini(
             settings,
-            project_title=payload.project_title.strip() or "Guest Demo Project",
-            project_category=payload.project_category.strip() or "Web / Software Project",
+            project_title=payload.project_title.strip() or "Project Clarification",
+            project_category=payload.project_category.strip(),
             unresolved_requirements=payload.unresolved_requirements,
             include_visual_preferences=payload.include_visual_preferences,
+            original_message=payload.original_message.strip(),
+            confirmed_requirements=payload.confirmed_requirements,
+            contradictions=payload.contradictions,
         )
     except GeminiServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

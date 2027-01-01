@@ -33,7 +33,7 @@ def generate_questionnaire(
     settings: Settings = Depends(get_settings),
 ) -> Any:
     """Generate a personalised adaptive questionnaire from unresolved project requirements."""
-    # Verify project ownership first
+    # Verify project ownership first and pull original message for contextual generation
     try:
         projects = rest_request(
             settings,
@@ -41,7 +41,7 @@ def generate_questionnaire(
             "projects",
             bearer_token=user.access_token,
             params={
-                "select": "id,title",
+                "select": "id,title,original_message",
                 "id": f"eq.{payload.project_id}",
                 "owner_id": f"eq.{user.user_id}",
             },
@@ -52,28 +52,34 @@ def generate_questionnaire(
     if not projects:
         raise HTTPException(status_code=404, detail="Project not found or not owned by user.")
 
+    original_message = str(projects[0].get("original_message") or "")
+    confirmed: list[str] = []
     unresolved = list(payload.unresolved_requirements)
-    if not unresolved:
-        # Pull unclear/missing findings from Supabase automatically
-        try:
-            findings = rest_request(
-                settings,
-                "GET",
-                "requirement_findings",
-                bearer_token=user.access_token,
-                params={
-                    "select": "category,statement,status",
-                    "project_id": f"eq.{payload.project_id}",
-                    "owner_id": f"eq.{user.user_id}",
-                    "status": "in.(unclear,missing)",
-                },
-            ) or []
+    try:
+        findings = rest_request(
+            settings,
+            "GET",
+            "requirement_findings",
+            bearer_token=user.access_token,
+            params={
+                "select": "category,statement,status",
+                "project_id": f"eq.{payload.project_id}",
+                "owner_id": f"eq.{user.user_id}",
+            },
+        ) or []
+        confirmed = [
+            f"[{f.get('category', 'General')}] {f.get('statement', '')}"
+            for f in findings
+            if f.get("status") == "confirmed" and f.get("statement")
+        ]
+        if not unresolved:
             unresolved = [
                 f"[{f.get('category', 'General')}] {f.get('statement', '')}"
                 for f in findings
-                if f.get("statement")
+                if f.get("status") in ("unclear", "missing") and f.get("statement")
             ]
-        except SupabaseClientError as exc:
+    except SupabaseClientError as exc:
+        if not unresolved:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
     try:
@@ -83,6 +89,8 @@ def generate_questionnaire(
             project_category=payload.project_category,
             unresolved_requirements=unresolved,
             include_visual_preferences=payload.include_visual_preferences,
+            original_message=original_message,
+            confirmed_requirements=confirmed,
         )
     except GeminiServiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

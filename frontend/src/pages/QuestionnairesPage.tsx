@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
+import { QuestionnaireEditor, validateQuestionnaireQuestions } from '@/components/questionnaire/QuestionnaireEditor'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { getPublicAppOrigin } from '@/lib/urls'
@@ -95,7 +96,7 @@ export function QuestionnairesPage() {
       const created = await generateQuestionnaire({
         project_id: proj.id,
         project_title: proj.title,
-        project_category: 'Web / Software Project',
+        project_category: '',
         include_visual_preferences: includeVisual,
         access_token: session.access_token,
       })
@@ -111,6 +112,11 @@ export function QuestionnairesPage() {
 
   const handleSave = async () => {
     if (!session?.access_token || !activeId) return
+    const validationErr = validateQuestionnaireQuestions(draftQuestions)
+    if (validationErr) {
+      setError(validationErr)
+      return
+    }
     setSaving(true)
     setError(null)
     setNotice(null)
@@ -137,6 +143,12 @@ export function QuestionnairesPage() {
     const currentStatus = activeId === q.id ? draftStatus : q.status
     if (currentStatus === 'closed') {
       setError('This questionnaire is closed. Change its status to Draft or Active and save before sharing a link.')
+      return
+    }
+    const questionsToShare = activeId === q.id ? draftQuestions : q.questions
+    const validationErr = validateQuestionnaireQuestions(questionsToShare)
+    if (validationErr) {
+      setError(validationErr)
       return
     }
     setError(null)
@@ -397,62 +409,10 @@ export function QuestionnairesPage() {
                         </div>
                       </div>
 
-                      <div className="space-y-3">
-                        {draftQuestions.map((q, idx) => (
-                          <div key={q.id} className="space-y-2 rounded-md border border-border bg-background p-3">
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-semibold text-muted-foreground">
-                                Q{idx + 1} ({q.input_type})
-                              </span>
-                              <label className="flex items-center gap-1.5">
-                                <input
-                                  type="checkbox"
-                                  checked={q.validation_rules.required}
-                                  onChange={(e) =>
-                                    setDraftQuestions((prev) =>
-                                      prev.map((item) =>
-                                        item.id === q.id
-                                          ? {
-                                              ...item,
-                                              validation_rules: {
-                                                ...item.validation_rules,
-                                                required: e.target.checked,
-                                              },
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                                Required
-                              </label>
-                            </div>
-                            <Input
-                              value={q.label}
-                              onChange={(e) =>
-                                setDraftQuestions((prev) =>
-                                  prev.map((item) =>
-                                    item.id === q.id ? { ...item, label: e.target.value } : item,
-                                  ),
-                                )
-                              }
-                            />
-                            <Input
-                              value={q.description}
-                              placeholder="Helper description"
-                              onChange={(e) =>
-                                setDraftQuestions((prev) =>
-                                  prev.map((item) =>
-                                    item.id === q.id
-                                      ? { ...item, description: e.target.value }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </div>
-                        ))}
-                      </div>
+                      <QuestionnaireEditor
+                        questions={draftQuestions}
+                        onChange={setDraftQuestions}
+                      />
 
                       <div className="flex justify-end border-t border-border pt-4">
                         <Button type="button" disabled={saving} onClick={handleSave}>

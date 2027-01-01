@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Copy,
   Download,
+  Eye,
   FileText,
   FolderKanban,
   Globe,
@@ -16,6 +17,7 @@ import {
   Loader2,
   Lock,
   MessageSquareText,
+  Pencil,
   RefreshCw,
   RotateCcw,
   Settings,
@@ -32,6 +34,7 @@ import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/StatusBadge'
 import { StructuredBriefView } from '@/components/brief/StructuredBriefView'
 import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
+import { QuestionnaireEditor, validateQuestionnaireQuestions } from '@/components/questionnaire/QuestionnaireEditor'
 import { GUEST_DEMO_SAMPLES } from '@/lib/illustrative-data'
 import { getPublicAppOrigin } from '@/lib/urls'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -164,6 +167,7 @@ export function GuestDemoPage() {
   )
   const [analysing, setAnalysing] = useState(false)
   const [generatingQn, setGeneratingQn] = useState(false)
+  const [qnMode, setQnMode] = useState<'preview' | 'edit'>('preview')
   const [sharing, setSharing] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -338,9 +342,12 @@ export function GuestDemoPage() {
           (f) => `[${f.category}] ${f.statement}`,
         )
         autoQn = await runGuestDemoQuestionnaire({
-          project_title: result.project_category,
+          project_title: result.project_objective || result.project_category,
           project_category: result.project_category,
+          original_message: state.message.trim(),
+          confirmed_requirements: result.confirmed_requirements.map((f) => `[${f.category}] ${f.statement}`),
           unresolved_requirements: unresolved,
+          contradictions: result.contradictions.map((c) => c.summary),
         })
       } catch {
         // Non-blocking: user can generate manually from Questionnaires tab
@@ -390,9 +397,12 @@ export function GuestDemoPage() {
         (f) => `[${f.category}] ${f.statement}`,
       )
       const qn = await runGuestDemoQuestionnaire({
-        project_title: state.analysis.project_category,
+        project_title: state.analysis.project_objective || state.analysis.project_category,
         project_category: state.analysis.project_category,
+        original_message: state.message.trim(),
+        confirmed_requirements: state.analysis.confirmed_requirements.map((f) => `[${f.category}] ${f.statement}`),
         unresolved_requirements: unresolved,
+        contradictions: state.analysis.contradictions.map((c) => c.summary),
       })
       updateField('questionnaire', qn)
       setNotice(`Generated ${qn.questions.length}-question adaptive questionnaire.`)
@@ -405,6 +415,12 @@ export function GuestDemoPage() {
 
   const handleCreateShareLink = async () => {
     if (!state.questionnaire) return
+    const validationErr = validateQuestionnaireQuestions(state.questionnaire.questions)
+    if (validationErr) {
+      setError(validationErr)
+      setQnMode('edit')
+      return
+    }
     setError(null)
     setNotice(null)
     setSharing(true)
@@ -868,6 +884,30 @@ export function GuestDemoPage() {
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {state.questionnaire && (
+                      <div className="inline-flex rounded-md border border-border bg-background p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setQnMode('preview')}
+                          className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium ${
+                            qnMode === 'preview' ? 'bg-surface text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQnMode('edit')}
+                          className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium ${
+                            qnMode === 'edit' ? 'bg-surface text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+                      </div>
+                    )}
                     {state.analysis && (
                       <Button type="button" size="sm" variant="secondary" disabled={generatingQn} onClick={handleGenerateQuestionnaire}>
                         {generatingQn ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -905,7 +945,19 @@ export function GuestDemoPage() {
               </CardHeader>
               <CardContent className="pt-5">
                 {state.questionnaire ? (
-                  <QuestionnaireRenderer questions={state.questionnaire.questions} previewMode />
+                  qnMode === 'preview' ? (
+                    <QuestionnaireRenderer questions={state.questionnaire.questions} previewMode />
+                  ) : (
+                    <QuestionnaireEditor
+                      questions={state.questionnaire.questions}
+                      onChange={(nextQuestions) =>
+                        updateField('questionnaire', {
+                          ...state.questionnaire!,
+                          questions: nextQuestions,
+                        })
+                      }
+                    />
+                  )
                 ) : (
                   <div className="py-10 text-center text-sm text-muted-foreground">
                     <p>No questionnaire generated yet.</p>

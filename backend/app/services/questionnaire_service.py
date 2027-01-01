@@ -205,9 +205,12 @@ def generate_questionnaire_with_gemini(
     settings: Settings,
     *,
     project_title: str,
-    project_category: str,
+    project_category: str = "",
     unresolved_requirements: list[str],
     include_visual_preferences: bool = True,
+    original_message: str = "",
+    confirmed_requirements: list[str] | None = None,
+    contradictions: list[str] | None = None,
 ) -> QuestionnaireSchemaOutput:
     """Call real Gemini API with structured output and bounded retries."""
     api_key = settings.gemini_api_key.strip()
@@ -232,6 +235,9 @@ def generate_questionnaire_with_gemini(
                             project_category=project_category,
                             unresolved_requirements=unresolved_requirements,
                             include_visual_preferences=include_visual_preferences,
+                            original_message=original_message,
+                            confirmed_requirements=confirmed_requirements,
+                            contradictions=contradictions,
                         )
                     }
                 ],

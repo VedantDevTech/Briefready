@@ -80,7 +80,10 @@ export async function runGuestDemoAnalysis(originalMessage: string): Promise<Ana
 export async function runGuestDemoQuestionnaire(params: {
   project_title: string
   project_category: string
+  original_message?: string
+  confirmed_requirements?: string[]
   unresolved_requirements: string[]
+  contradictions?: string[]
 }): Promise<GuestQuestionnaireSchema> {
   const response = await fetch(`${API_BASE_URL}/demo/questionnaire`, {
     method: 'POST',
