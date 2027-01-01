@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="indigoTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="blueIndigo" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="#FFFFFF" stroke="#E2E8F0"/>
+  
+  <rect x="0" y="0" width="1200" height="88" rx="18" fill="#0F172A"/>
+  <rect x="0" y="64" width="1200" height="24" fill="#0F172A"/>
+  <rect x="0" y="85" width="1200" height="3" fill="url(#accent)"/>
+  <text x="40" y="31" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#5EEAD4" letter-spacing="1.8">BRIEFREADY</text>
+  <text x="40" y="57" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Visual Preference Selector</text>
+  <text x="40" y="76" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">Helping non-technical clients express design direction beyond &quot;make it modern&quot;</text>
+
+  <g transform="translate(40,122)">
+    <!-- 6 style cards -->
+    <rect x="0" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#4F46E5" stroke-width="2"/>
+    <rect x="14" y="14" width="146" height="58" rx="6" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <rect x="26" y="28" width="60" height="7" rx="3" fill="#0F172A"/>
+    <rect x="26" y="42" width="100" height="5" rx="2.5" fill="#94A3B8"/>
+    <text x="14" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Minimalist ✓</text>
+
+    <rect x="189" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <rect x="203" y="14" width="146" height="58" rx="6" fill="#1C1917"/>
+    <rect x="215" y="34" width="84" height="6" rx="3" fill="#D4AF37"/>
+    <rect x="215" y="46" width="54" height="4" rx="2" fill="#A8A29E"/>
+    <text x="203" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Luxury</text>
+
+    <rect x="378" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <rect x="392" y="14" width="146" height="58" rx="6" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <rect x="404" y="26" width="44" height="34" rx="4" fill="#1D4ED8"/>
+    <rect x="456" y="26" width="70" height="8" rx="3" fill="#1E3A8A"/>
+    <rect x="456" y="40" width="54" height="5" rx="2.5" fill="#60A5FA"/>
+    <text x="392" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Corporate</text>
+
+    <rect x="567" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <rect x="581" y="14" width="146" height="58" rx="6" fill="#FDF2F8" stroke="#FBCFE8"/>
+    <circle cx="614" cy="43" r="16" fill="#EC4899" opacity="0.8"/>
+    <circle cx="644" cy="43" r="16" fill="#4F46E5" opacity="0.7"/>
+    <circle cx="674" cy="43" r="16" fill="#14B8A6" opacity="0.8"/>
+    <text x="581" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Creative</text>
+
+    <rect x="756" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <rect x="770" y="14" width="146" height="58" rx="6" fill="#0F172A"/>
+    <rect x="782" y="28" width="70" height="7" rx="3" fill="#5EEAD4"/>
+    <rect x="782" y="42" width="102" height="5" rx="2.5" fill="#475569"/>
+    <text x="770" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Dark</text>
+
+    <rect x="945" y="0" width="174" height="118" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <rect x="959" y="14" width="146" height="58" rx="6" fill="#FAF5FF" stroke="#E9D5FF"/>
+    <rect x="971" y="30" width="90" height="6" rx="3" fill="#581C87"/>
+    <rect x="971" y="44" width="60" height="4" rx="2" fill="#C084FC"/>
+    <text x="959" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Elegant</text>
+
+    <rect x="0" y="138" width="1119" height="40" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <text x="20" y="163" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#475569"><tspan font-weight="700" fill="#0F172A">+ Multi-select styles</tspan>   ·   Custom style notes   ·   Reference website URLs   ·   Syncs directly into Draft Brief &quot;Design Preferences&quot;</text>
+  </g>
+</svg>

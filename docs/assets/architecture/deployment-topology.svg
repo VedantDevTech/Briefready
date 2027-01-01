@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390">
+  
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="indigoTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="blueIndigo" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="390" rx="18" fill="#FFFFFF" stroke="#E2E8F0"/>
+  
+  <rect x="0" y="0" width="1200" height="88" rx="18" fill="#0F172A"/>
+  <rect x="0" y="64" width="1200" height="24" fill="#0F172A"/>
+  <rect x="0" y="85" width="1200" height="3" fill="url(#accent)"/>
+  <text x="40" y="31" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#5EEAD4" letter-spacing="1.8">BRIEFREADY</text>
+  <text x="40" y="57" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Microsoft Azure Deployment Topology (Free Tier)</text>
+  <text x="40" y="76" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">Namecheap DNS → Azure Static Web Apps Free → App Service Linux F1 Free → Supabase &amp; Gemini</text>
+
+
+  <g transform="translate(40,118)">
+    <!-- Namecheap DNS -->
+    <rect x="0" y="18" width="185" height="92" rx="12" fill="#FFFBEB" stroke="#FDE68A"/>
+    <text x="92" y="46" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="800" fill="#B45309">NAMECHEAP DNS</text>
+    <text x="92" y="68" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CNAME Record</text>
+    <text x="92" y="88" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">briefready.vedantai.me</text>
+    <line x1="186" y1="64" x2="226" y2="64" stroke="#4F46E5" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Azure Static Web Apps -->
+    <rect x="230" y="18" width="245" height="92" rx="12" fill="#EFF6FF" stroke="#93C5FD"/>
+    <text x="352" y="44" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#1D4ED8">AZURE STATIC WEB APPS</text>
+    <text x="352" y="66" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">briefready-web (Free)</text>
+    <text x="352" y="88" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">East Asia · Managed HTTPS</text>
+    <line x1="476" y1="64" x2="516" y2="64" stroke="#4F46E5" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Azure App Service -->
+    <rect x="520" y="18" width="265" height="92" rx="12" fill="#F0FDFA" stroke="#5EEAD4"/>
+    <text x="652" y="44" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#0F766E">AZURE APP SERVICE (F1)</text>
+    <text x="652" y="66" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">briefready-api-vd</text>
+    <text x="652" y="88" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">India South Central · Python 3.12</text>
+
+    <!-- External Services right column -->
+    <line x1="786" y1="42" x2="836" y2="30" stroke="#0D9488" stroke-width="2" marker-end="url(#arrowTeal)"/>
+    <line x1="786" y1="64" x2="836" y2="96" stroke="#0D9488" stroke-width="2" marker-end="url(#arrowTeal)"/>
+    <line x1="786" y1="88" x2="836" y2="162" stroke="#64748B" stroke-width="2" marker-end="url(#arrowSlate)"/>
+
+    <rect x="840" y="0" width="280" height="58" rx="10" fill="#ECFDF5" stroke="#A7F3D0"/>
+    <text x="980" y="26" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#065F46">Supabase (Auth / Postgres / RT)</text>
+    <text x="980" y="44" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#047857">RLS + Migrations 000001–000007</text>
+
+    <rect x="840" y="68" width="280" height="58" rx="10" fill="#EEF2FF" stroke="#C7D2FE"/>
+    <text x="980" y="94" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#3730A3">Google Gemini API</text>
+    <text x="980" y="112" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#4338CA">gemini-3.5-flash-lite (geo-supported)</text>
+
+    <rect x="840" y="136" width="280" height="58" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="980" y="162" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Resend / Brevo Email</text>
+    <text x="980" y="180" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Sandbox sender until domain verified</text>
+
+    <!-- Bottom Ops row -->
+    <rect x="0" y="156" width="370" height="76" rx="12" fill="#0F172A"/>
+    <text x="20" y="184" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#5EEAD4" letter-spacing="0.8">CI/CD · GITHUB ACTIONS</text>
+    <text x="20" y="206" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">Workflow files in .github/workflows/</text>
+    <text x="20" y="222" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#94A3B8">Secrets setup required for auto-deploy</text>
+
+    <rect x="394" y="156" width="392" height="76" rx="12" fill="#0F172A"/>
+    <text x="414" y="184" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#818CF8" letter-spacing="0.8">COLD-START MITIGATION</text>
+    <text x="414" y="206" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#E2E8F0">Frontend background API warm-up +</text>
+    <text x="414" y="222" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#94A3B8">optional UptimeRobot 5-min /api/health ping</text>
+  </g>
+</svg>

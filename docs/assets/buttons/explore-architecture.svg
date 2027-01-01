@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 52" width="236" height="52">
+  <rect x="1" y="1" width="234" height="50" rx="12" fill="#0F172A" stroke="#475569" stroke-width="1.5"/>
+  <rect x="22" y="18" width="8" height="7" rx="1.5" fill="none" stroke="#5EEAD4" stroke-width="1.8"/>
+  <rect x="22" y="29" width="8" height="7" rx="1.5" fill="none" stroke="#5EEAD4" stroke-width="1.8"/>
+  <rect x="33" y="23.5" width="8" height="7" rx="1.5" fill="none" stroke="#818CF8" stroke-width="1.8"/>
+  <text x="52" y="31" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Explore Architecture</text>
+</svg>

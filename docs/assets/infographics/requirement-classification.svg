@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="indigoTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="blueIndigo" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="360" rx="18" fill="#FFFFFF" stroke="#E2E8F0"/>
+  
+  <rect x="0" y="0" width="1200" height="88" rx="18" fill="#0F172A"/>
+  <rect x="0" y="64" width="1200" height="24" fill="#0F172A"/>
+  <rect x="0" y="85" width="1200" height="3" fill="url(#accent)"/>
+  <text x="40" y="31" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#5EEAD4" letter-spacing="1.8">BRIEFREADY</text>
+  <text x="40" y="57" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Requirement Classification Example</text>
+  <text x="40" y="76" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">Output for: &quot;Build a modern website with online booking ASAP.&quot;</text>
+
+  <g transform="translate(40,120)">
+    <rect x="0" y="0" width="352" height="206" rx="12" fill="#ECFDF5" stroke="#A7F3D0"/>
+    <rect x="18" y="18" width="118" height="24" rx="12" fill="#059669"/>
+    <text x="77" y="34" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">CONFIRMED</text>
+    <text x="18" y="72" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#065F46">Online booking feature</text>
+    <text x="18" y="98" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#047857">Public-facing website with</text>
+    <text x="18" y="116" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#047857">online booking capability.</text>
+    <rect x="18" y="138" width="316" height="48" rx="8" fill="#FFFFFF" stroke="#6EE7B7"/>
+    <text x="30" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#059669">EVIDENCETRACE VERIFIED SPAN</text>
+    <text x="30" y="176" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#0F172A">&quot;website with online booking&quot;</text>
+
+    <rect x="384" y="0" width="352" height="206" rx="12" fill="#FFFBEB" stroke="#FDE68A"/>
+    <rect x="402" y="18" width="106" height="24" rx="12" fill="#D97706"/>
+    <text x="455" y="34" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">UNCLEAR</text>
+    <text x="402" y="72" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#92400E">&quot;Modern&quot; &amp; &quot;ASAP&quot;</text>
+    <text x="402" y="98" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#B45309">Style direction and exact</text>
+    <text x="402" y="116" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#B45309">launch date need confirmation.</text>
+    <rect x="402" y="138" width="316" height="48" rx="8" fill="#FFFFFF" stroke="#FCD34D"/>
+    <text x="414" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#D97706">MARKED TO BE CONFIRMED</text>
+    <text x="414" y="176" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#0F172A">Sent to Visual Prefs + Date input</text>
+
+    <rect x="768" y="0" width="352" height="206" rx="12" fill="#FEF2F2" stroke="#FECACA"/>
+    <rect x="786" y="18" width="106" height="24" rx="12" fill="#DC2626"/>
+    <text x="839" y="34" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">MISSING</text>
+    <text x="786" y="72" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#991B1B">Critical Project Blockers</text>
+    <text x="786" y="98" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#B91C1C">• Budget range &amp; billing model</text>
+    <text x="786" y="118" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#B91C1C">• Payment / calendar integrations</text>
+    <text x="786" y="138" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#B91C1C">• Content ownership &amp; hosting</text>
+    <rect x="786" y="154" width="316" height="32" rx="8" fill="#FFFFFF" stroke="#FCA5A5"/>
+    <text x="798" y="174" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#B91C1C">Clarity Priority Engine → Rank #1–#3</text>
+  </g>
+</svg>

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540">
+  
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="indigoTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="blueIndigo" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="540" rx="18" fill="#FFFFFF" stroke="#E2E8F0"/>
+  
+  <rect x="0" y="0" width="1200" height="88" rx="18" fill="#0F172A"/>
+  <rect x="0" y="64" width="1200" height="24" fill="#0F172A"/>
+  <rect x="0" y="85" width="1200" height="3" fill="url(#accent)"/>
+  <text x="40" y="31" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#5EEAD4" letter-spacing="1.8">BRIEFREADY</text>
+  <text x="40" y="57" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Multilayer System Architecture</text>
+  <text x="40" y="76" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">Trust boundaries, server-side secrets, RLS isolation, and public token validation</text>
+
+
+  <!-- Layer 1: Clients -->
+  <g transform="translate(40,112)">
+    <rect x="0" y="0" width="1120" height="64" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="20" y="25" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#64748B" letter-spacing="1">ACTORS &amp; ENTRY POINTS</text>
+    <rect x="20" y="33" width="240" height="24" rx="6" fill="#EEF2FF"/><text x="140" y="49" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#3730A3">Registered Developer (/app)</text>
+    <rect x="280" y="33" width="250" height="24" rx="6" fill="#F0FDFA"/><text x="405" y="49" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0F766E">Public Client (/p/:user · /q/:tok)</text>
+    <rect x="550" y="33" width="260" height="24" rx="6" fill="#EFF6FF"/><text x="680" y="49" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1D4ED8">Guest Judge (/demo · /demo/q/:tok)</text>
+    <rect x="830" y="33" width="270" height="24" rx="6" fill="#ECFDF5"/><text x="965" y="49" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#047857">Client Brief Review (/brief/:tok)</text>
+  </g>
+  <line x1="600" y1="176" x2="600" y2="198" stroke="#4F46E5" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Layer 2: Frontend -->
+  <g transform="translate(40,202)">
+    <rect x="0" y="0" width="1120" height="62" rx="12" fill="#EFF6FF" stroke="#93C5FD"/>
+    <text x="20" y="25" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#1D4ED8" letter-spacing="1">PRESENTATION LAYER — AZURE STATIC WEB APPS (FREE)</text>
+    <text x="20" y="48" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">React 18 + TypeScript + Vite + Tailwind CSS + React Router 7 (SPA fallback)  ·  Public anon key ONLY</text>
+  </g>
+  <line x1="600" y1="264" x2="600" y2="288" stroke="#4F46E5" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Layer 3: Backend -->
+  <g transform="translate(40,292)">
+    <rect x="0" y="0" width="1120" height="120" rx="12" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5"/>
+    <text x="20" y="24" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0F766E" letter-spacing="1">API &amp; AI INTELLIGENCE LAYER — FASTAPI ON AZURE APP SERVICE (LINUX F1 FREE) · SECRETS STRICTLY SERVER-SIDE</text>
+    <rect x="20" y="38" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="122" y="64" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Gemini AI Client</text>
+    <text x="122" y="84" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">gemini-3.5-flash-lite</text>
+
+    <rect x="239" y="38" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="341" y="64" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Validation Engine</text>
+    <text x="341" y="84" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">EvidenceTrace · ScopeGuard</text>
+
+    <rect x="458" y="38" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="560" y="64" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Questionnaire Gen</text>
+    <text x="560" y="84" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">Adaptive + Visual Prefs</text>
+
+    <rect x="677" y="38" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="779" y="64" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Brief Reconciliation</text>
+    <text x="779" y="84" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">brief_sync · ScopeDiff</text>
+
+    <rect x="896" y="38" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="998" y="64" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Notification Service</text>
+    <text x="998" y="84" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#475569">Resend / Brevo (server)</text>
+  </g>
+  <line x1="600" y1="412" x2="600" y2="434" stroke="#0D9488" stroke-width="2.5" marker-end="url(#arrowTeal)"/>
+
+  <!-- Layer 4: Data & Auth -->
+  <g transform="translate(40,438)">
+    <rect x="0" y="0" width="1120" height="74" rx="12" fill="#0F172A"/>
+    <text x="20" y="24" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#5EEAD4" letter-spacing="1">DATA, AUTH &amp; REALTIME LAYER — SUPABASE POSTGRESQL</text>
+    <text x="20" y="48" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#FFFFFF">Auth (JWT)  ·  10 Core RLS Tables  ·  SHA-256 Token RPCs  ·  Realtime Subscriptions  ·  Isolated Guest Tables (000007)</text>
+    <text x="20" y="64" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#94A3B8">Service-role key restricted to backend RPCs &amp; guest demo tables; developer reads/writes scoped by caller JWT + PostgreSQL RLS.</text>
+  </g>
+</svg>
