@@ -1,74 +1,130 @@
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { PlaceholderBanner } from '@/components/PlaceholderBanner'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ILLUSTRATIVE_QUESTIONNAIRE } from '@/lib/illustrative-data'
+import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
+import {
+  fetchPublicQuestionnaire,
+  submitPublicQuestionnaire,
+} from '@/services/questionnaires'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { PublicQuestionnairePayload } from '@/types/questionnaire'
 
 export function PublicQuestionnairePage() {
   const { token } = useParams()
   useDocumentTitle('Client Questionnaire')
+  const [payload, setPayload] = useState<PublicQuestionnairePayload | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [submittedId, setSubmittedId] = useState<string | null>(null)
 
-  return (
-    <div className="space-y-6">
-      <PlaceholderBanner
-        phase="Illustrative Preview"
-        title="Adaptive client questionnaire template"
-        description="Dynamic conditional rendering, validation with React Hook Form + Zod, and secure submission will be implemented in Phase 4."
-      />
+  useEffect(() => {
+    if (!token) {
+      setLoading(false)
+      setError('Missing questionnaire link token.')
+      return
+    }
+    let active = true
+    setLoading(true)
+    fetchPublicQuestionnaire(token)
+      .then((data) => {
+        if (!active) return
+        setPayload(data)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        setError(err instanceof Error ? err.message : 'Unable to load questionnaire.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
+  const handleSubmit = async (data: {
+    respondent_name: string
+    respondent_email: string
+    answers: Record<string, unknown>
+    skipped_question_ids: string[]
+    unanswered_question_ids: string[]
+  }) => {
+    if (!token) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const resp = await submitPublicQuestionnaire({
+        raw_token: token,
+        ...data,
+      })
+      setSubmittedId(resp.response_id)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to submit questionnaire.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center rounded-lg border border-border bg-surface py-16 text-sm text-muted-foreground">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+        Loading questionnaire…
+      </div>
+    )
+  }
+
+  if (submittedId) {
+    return (
       <Card className="shadow-card">
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-xl">Project Clarification Questionnaire</CardTitle>
-            <Badge variant="neutral">Token: {token ?? 'sample'}</Badge>
+        <CardContent className="flex flex-col items-center py-12 text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-confirmed-bg text-confirmed">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <CardDescription>
-            Illustrative questions generated from an incomplete dental clinic website request.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {ILLUSTRATIVE_QUESTIONNAIRE.map((question, index) => (
-            <div
-              key={question.id}
-              className="rounded-md border border-border bg-background p-4 text-sm"
-            >
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  Question {index + 1}
-                </span>
-                <Badge variant={question.priority === 'high' ? 'unclear' : 'neutral'}>
-                  {question.priority} priority
-                </Badge>
-              </div>
-              <p className="font-medium text-foreground">{question.prompt}</p>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                Control type: {question.type.replace('_', ' ')}
-                {question.required ? ' (required)' : ' (optional)'}
-              </p>
-              {question.options && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {question.options.map((opt) => (
-                    <span
-                      key={opt}
-                      className="rounded-sm border border-border bg-surface px-2.5 py-1 text-xs text-muted-foreground"
-                    >
-                      {opt}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-
-          <div className="flex justify-end border-t border-border pt-4">
-            <Button type="button" disabled>
-              Submit Responses (Phase 4)
-            </Button>
-          </div>
+          <h1 className="text-xl font-semibold text-foreground">Thank you — responses received</h1>
+          <p className="mt-2 max-w-md text-sm text-muted-foreground">
+            Your answers have been sent securely to the developer. Unanswered items remain marked as
+            to be confirmed.
+          </p>
         </CardContent>
       </Card>
-    </div>
+    )
+  }
+
+  if (error || !payload) {
+    return (
+      <div
+        role="alert"
+        className="flex items-start gap-2.5 rounded-md border border-missing-border bg-missing-bg px-4 py-4 text-sm text-missing-foreground"
+      >
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{error ?? 'This questionnaire link is invalid, expired, or revoked.'}</span>
+      </div>
+    )
+  }
+
+  return (
+    <Card className="shadow-card">
+      <CardHeader className="space-y-2 border-b border-border pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-xl">{payload.title}</CardTitle>
+          <Badge variant="neutral">
+            Expires {new Date(payload.expires_at).toLocaleDateString()}
+          </Badge>
+        </div>
+        {payload.description && <CardDescription>{payload.description}</CardDescription>}
+      </CardHeader>
+      <CardContent className="pt-6">
+        <QuestionnaireRenderer
+          questions={payload.questions}
+          submitting={submitting}
+          onSubmit={handleSubmit}
+        />
+      </CardContent>
+    </Card>
   )
 }
