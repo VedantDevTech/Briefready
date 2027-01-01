@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     app_name: str = "BriefReady API"
     app_env: str = "development"
-    app_version: str = "0.2.0"
+    app_version: str = "0.6.0"
     api_prefix: str = "/api"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -27,11 +27,17 @@ class Settings(BaseSettings):
         default="", description="Supabase service role key (server-side only)"
     )
 
-    # Reserved for Phase 3+
-    gemini_api_key: str = Field(default="", description="Google Gemini API key (Phase 3+)")
+    # AI provider
+    gemini_api_key: str = Field(default="", description="Google Gemini API key")
     gemini_model: str = "gemini-2.5-flash"
 
-    # Default expiry for generated questionnaire access tokens (hours)
+    # Email notification providers (strictly server-side)
+    email_provider: str = Field(default="resend", description="'resend' or 'brevo'")
+    resend_api_key: str = Field(default="")
+    brevo_api_key: str = Field(default="")
+    notification_from_email: str = Field(default="noreply@example.com")
+
+    # Default expiry for generated questionnaire / brief access tokens (hours)
     questionnaire_token_ttl_hours: int = 168
 
     @property

@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import {
   listNotifications,
   markNotificationRead,
@@ -35,6 +36,8 @@ export function NotificationsPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  useRealtimeTable('notifications', load)
 
   const handleMarkRead = async (id: string) => {
     setUpdatingId(id)
