@@ -67,8 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in frontend/.env.',
       }
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { error: error.message }
+    if (data.session) setSession(data.session)
     return { error: null }
   }, [])
 
@@ -88,9 +89,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       })
       if (error) return { error: error.message }
+      if (data.session) {
+        setSession(data.session)
+        return { error: null, needsEmailConfirmation: false }
+      }
       return {
         error: null,
-        needsEmailConfirmation: !data.session,
+        needsEmailConfirmation: true,
       }
     },
     [],
