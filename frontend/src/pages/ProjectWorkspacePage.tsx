@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom'
 import {
   AlertCircle,
   Check,
-  CheckSquare,
   Copy,
   Download,
   GitCompareArrows,
@@ -13,10 +12,10 @@ import {
   Plus,
   Save,
   SearchCheck,
-  Trash2,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { StructuredBriefView } from '@/components/brief/StructuredBriefView'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -84,7 +83,6 @@ export function ProjectWorkspacePage() {
   const [unresolvedText, setUnresolvedText] = useState('')
   const [acceptanceText, setAcceptanceText] = useState('')
   const [deliverables, setDeliverables] = useState<DeliverableCheckItem[]>([])
-  const [newDelivTitle, setNewDelivTitle] = useState('')
 
   // Share & ScopeDiff state
   const [reviewUrl, setReviewUrl] = useState<string | null>(null)
@@ -295,16 +293,6 @@ export function ProjectWorkspacePage() {
     }
   }
 
-  const addDeliverable = () => {
-    const title = newDelivTitle.trim()
-    if (!title || isLocked) return
-    setDeliverables((prev) => [
-      ...prev,
-      { id: `d-${Date.now()}`, title, completed: false, confirmed: true, provenance: 'developer_edit' },
-    ])
-    setNewDelivTitle('')
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center rounded-lg border border-border bg-surface py-16 text-sm text-muted-foreground">
@@ -428,143 +416,124 @@ export function ProjectWorkspacePage() {
             </p>
           ) : (
             <>
-              {isLocked && (
-                <div className="flex items-center gap-2 rounded-md border border-confirmed-border bg-confirmed-bg px-3.5 py-2.5 text-xs text-confirmed-foreground">
-                  <Lock className="h-4 w-4 shrink-0" />
-                  <span>
-                    <strong>ScopeLock active:</strong> Brief v{activeBrief.version_number} was approved and locked. Click <strong>New Draft Version</strong> to propose changes.
-                  </span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" size="sm" onClick={handleCopyMarkdown}>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy brief
-                </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={handleExportMarkdown}>
-                  <Download className="h-3.5 w-3.5" />
-                  Export .md
-                </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={handleGenerateReviewLink}>
-                  <Link2 className="h-3.5 w-3.5" />
-                  Client review link
-                </Button>
-              </div>
-
-              {reviewUrl && (
-                <div className="flex items-center gap-2 rounded-sm border border-primary/20 bg-primary-soft/50 p-2 text-xs">
-                  <input readOnly value={reviewUrl} className="flex-1 bg-transparent outline-none" />
-                  <Button type="button" size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(reviewUrl)}>
+            <StructuredBriefView
+              title={project.title}
+              projectType={project.source_channel.replace('_', ' ')}
+              summary={summary}
+              versionLabel={`v${activeBrief.version_number} (${activeBrief.status})`}
+              isLocked={isLocked}
+              budget={content.budget}
+              deadline={content.deadline}
+              confirmedScope={content.confirmed_scope}
+              features={splitLines(featuresText)}
+              designPreferences={content.design_preferences}
+              responsibilities={content.responsibilities}
+              unresolvedDecisions={splitLines(unresolvedText)}
+              acceptanceCriteria={splitLines(acceptanceText)}
+              deliverables={deliverables}
+              onToggleDeliverable={(id, completed) =>
+                setDeliverables((prev) =>
+                  prev.map((item) => (item.id === id ? { ...item, completed } : item)),
+                )
+              }
+              onDeleteDeliverable={(id) =>
+                setDeliverables((prev) => prev.filter((item) => item.id !== id))
+              }
+              onAddDeliverable={(title) =>
+                setDeliverables((prev) => [
+                  ...prev,
+                  { id: `d-${Date.now()}`, title, completed: false, confirmed: true, provenance: 'developer_edit' },
+                ])
+              }
+              lockBanner={
+                isLocked ? (
+                  <div className="flex items-center gap-2 rounded-md border border-confirmed-border bg-confirmed-bg px-3.5 py-2.5 text-xs text-confirmed-foreground">
+                    <Lock className="h-4 w-4 shrink-0" />
+                    <span>
+                      <strong>ScopeLock active:</strong> Brief v{activeBrief.version_number} was approved and locked. Click <strong>New Draft Version</strong> to propose changes.
+                    </span>
+                  </div>
+                ) : undefined
+              }
+              headerActions={
+                <>
+                  <Button type="button" variant="secondary" size="sm" onClick={handleCopyMarkdown}>
+                    <Copy className="h-3.5 w-3.5" />
                     Copy
                   </Button>
-                </div>
-              )}
-
-              <div className="grid gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium">Summary</label>
-                  <Input disabled={isLocked} value={summary} onChange={(e) => setSummary(e.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium">Confirmed Project Scope</label>
-                  <Textarea disabled={isLocked} value={content.confirmed_scope} onChange={(e) => setContent({ ...content, confirmed_scope: e.target.value })} />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={handleExportMarkdown}>
+                    <Download className="h-3.5 w-3.5" />
+                    Export .md
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={handleGenerateReviewLink}>
+                    <Link2 className="h-3.5 w-3.5" />
+                    Client review link
+                  </Button>
+                </>
+              }
+              editContent={
+                <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Budget (explicitly provided)</label>
-                    <Input disabled={isLocked} placeholder="e.g. $8,000 USD or To be confirmed" value={content.budget} onChange={(e) => setContent({ ...content, budget: e.target.value })} />
+                    <label className="text-xs font-medium">Summary</label>
+                    <Input disabled={isLocked} value={summary} onChange={(e) => setSummary(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Timeline / Deadline</label>
-                    <Input disabled={isLocked} placeholder="e.g. 2027-03-15 or To be confirmed" value={content.deadline} onChange={(e) => setContent({ ...content, deadline: e.target.value })} />
+                    <label className="text-xs font-medium">Confirmed Project Scope</label>
+                    <Textarea disabled={isLocked} value={content.confirmed_scope} onChange={(e) => setContent({ ...content, confirmed_scope: e.target.value })} />
                   </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Features (one per line)</label>
-                    <Textarea disabled={isLocked} value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Acceptance Criteria (one per line)</label>
-                    <Textarea disabled={isLocked} value={acceptanceText} onChange={(e) => setAcceptanceText(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Design Preferences</label>
-                    <Textarea disabled={isLocked} value={content.design_preferences} onChange={(e) => setContent({ ...content, design_preferences: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Responsibilities</label>
-                    <Textarea disabled={isLocked} value={content.responsibilities} onChange={(e) => setContent({ ...content, responsibilities: e.target.value })} />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium">Unresolved Decisions (one per line)</label>
-                  <Textarea disabled={isLocked} value={unresolvedText} onChange={(e) => setUnresolvedText(e.target.value)} />
-                </div>
-
-                {/* Interactive Deliverables Checklist */}
-                <div className="space-y-2 rounded-md border border-border bg-background p-4">
-                  <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                    <CheckSquare className="h-4 w-4 text-primary" />
-                    Interactive Deliverables Checklist
-                  </p>
-                  {deliverables.map((d) => (
-                    <div key={d.id} className="flex items-center justify-between gap-2 text-sm">
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          disabled={isLocked}
-                          checked={d.completed}
-                          onChange={(e) =>
-                            setDeliverables((prev) =>
-                              prev.map((item) =>
-                                item.id === d.id ? { ...item, completed: e.target.checked } : item,
-                              ),
-                            )
-                          }
-                        />
-                        <span className={d.completed ? 'line-through text-muted-foreground' : 'text-foreground'}>
-                          {d.title}
-                        </span>
-                      </label>
-                      {!isLocked && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeliverables((prev) => prev.filter((item) => item.id !== d.id))}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Budget (explicitly provided)</label>
+                      <Input disabled={isLocked} placeholder="e.g. $8,000 USD or To be confirmed" value={content.budget} onChange={(e) => setContent({ ...content, budget: e.target.value })} />
                     </div>
-                  ))}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Timeline / Deadline</label>
+                      <Input disabled={isLocked} placeholder="e.g. 2027-03-15 or To be confirmed" value={content.deadline} onChange={(e) => setContent({ ...content, deadline: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Features (one per line)</label>
+                      <Textarea disabled={isLocked} value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Acceptance Criteria (one per line)</label>
+                      <Textarea disabled={isLocked} value={acceptanceText} onChange={(e) => setAcceptanceText(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Design Preferences</label>
+                      <Textarea disabled={isLocked} value={content.design_preferences} onChange={(e) => setContent({ ...content, design_preferences: e.target.value })} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Responsibilities</label>
+                      <Textarea disabled={isLocked} value={content.responsibilities} onChange={(e) => setContent({ ...content, responsibilities: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium">Unresolved Decisions (one per line)</label>
+                    <Textarea disabled={isLocked} value={unresolvedText} onChange={(e) => setUnresolvedText(e.target.value)} />
+                  </div>
                   {!isLocked && (
-                    <div className="flex gap-2 pt-2">
-                      <Input
-                        placeholder="Add deliverable..."
-                        value={newDelivTitle}
-                        onChange={(e) => setNewDelivTitle(e.target.value)}
-                      />
-                      <Button type="button" variant="secondary" size="sm" onClick={addDeliverable}>
-                        Add
+                    <div className="flex justify-end border-t border-border pt-4">
+                      <Button type="button" disabled={saving} onClick={handleSaveBrief}>
+                        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        Save Draft v{activeBrief.version_number}
                       </Button>
                     </div>
                   )}
                 </div>
+              }
+            />
+            {reviewUrl && (
+              <div className="flex items-center gap-2 rounded-sm border border-primary/20 bg-primary-soft/50 p-2 text-xs">
+                <input readOnly value={reviewUrl} className="flex-1 bg-transparent outline-none" />
+                <Button type="button" size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(reviewUrl)}>
+                  Copy
+                </Button>
               </div>
-
-              {!isLocked && (
-                <div className="flex justify-end border-t border-border pt-4">
-                  <Button type="button" disabled={saving} onClick={handleSaveBrief}>
-                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                    Save Draft v{activeBrief.version_number}
-                  </Button>
-                </div>
-              )}
+            )}
             </>
           )}
         </CardContent>

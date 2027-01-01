@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Bell,
   Check,
-  CheckSquare,
   ClipboardList,
   Copy,
   Download,
@@ -21,7 +20,6 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
-  Trash2,
   UserPlus,
 } from 'lucide-react'
 import { WorkspaceShell, type WorkspaceNavEntry } from '@/layouts/DashboardLayout'
@@ -32,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/StatusBadge'
+import { StructuredBriefView } from '@/components/brief/StructuredBriefView'
 import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
 import { GUEST_DEMO_SAMPLES } from '@/lib/illustrative-data'
 import { getPublicAppOrigin } from '@/lib/urls'
@@ -170,7 +169,6 @@ export function GuestDemoPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const [newDeliv, setNewDeliv] = useState('')
   const [highlight, setHighlight] = useState<{
     start: number
     end: number
@@ -993,19 +991,67 @@ export function GuestDemoPage() {
           <div className="space-y-6">
             <PageHeader
               title="Project Brief"
-              description="Editable draft brief reconciled by BriefReady's server-side brief_sync engine. Conflicting, undecided, and skipped answers remain unresolved."
+              description="Structured draft brief reconciled by BriefReady's server-side brief_sync engine. Raw client responses remain preserved in Client Responses."
             />
-            <Card className="shadow-subtle">
-              <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-base">Editable Draft Brief</CardTitle>
-                  <CardDescription className="text-xs">
-                    {state.lastSyncedAt
-                      ? `Last synced ${new Date(state.lastSyncedAt).toLocaleTimeString()} — repeated syncs are idempotent.`
-                      : 'Create a free account to lock approved versions (ScopeLock) and track ScopeDiff.'}
-                  </CardDescription>
-                </div>
-                <div className="flex flex-wrap gap-2">
+            <StructuredBriefView
+              title={state.analysis?.project_objective || state.questionnaire?.title || 'Guest Project Brief'}
+              projectType={state.analysis?.project_category || 'General Software / Web'}
+              summary={
+                state.lastSyncedAt
+                  ? 'Reconciled with submitted client responses. Repeated syncs are idempotent and never promote assumptions.'
+                  : 'Generated from verified source statements. Share the questionnaire to collect client confirmations.'
+              }
+              versionLabel="Guest Draft"
+              lastSyncedAt={state.lastSyncedAt}
+              budget={state.briefBudget}
+              deadline={state.briefDeadline}
+              confirmedScope={state.briefScope}
+              features={state.briefFeatures}
+              designPreferences={state.briefDesign}
+              responsibilities={state.briefResponsibilities}
+              unresolvedDecisions={state.briefUnresolved.split('\n').filter(Boolean)}
+              acceptanceCriteria={(state.analysis?.proposed_acceptance_criteria ?? []).map((ac) => ac.statement)}
+              deliverables={state.deliverables}
+              requirements={(state.analysis?.confirmed_requirements ?? []).map((f) => ({
+                id: f.id,
+                text: f.statement,
+                category: f.category,
+                provenance: f.provenance,
+                evidenceQuote: f.evidence.find((e) => e.verified)?.quote ?? null,
+              }))}
+              clientAnswers={state.clientResponses.flatMap((resp, rIdx) => {
+                const qMap = new Map((state.questionnaire?.questions ?? []).map((q) => [q.id, q.label]))
+                return Object.entries(resp.answers?.responses ?? {})
+                  .map(([qid, raw]) => {
+                    const formatted = formatAnswer(raw)
+                    if (!formatted) return null
+                    return {
+                      id: `${rIdx}-${qid}`,
+                      respondent: resp.respondent_name,
+                      questionLabel: qMap.get(qid) ?? qid,
+                      answer: formatted,
+                      submittedAt: resp.submitted_at,
+                    }
+                  })
+                  .filter((x): x is NonNullable<typeof x> => x !== null)
+              })}
+              onToggleDeliverable={(id, completed) =>
+                updateField(
+                  'deliverables',
+                  state.deliverables.map((item) => (item.id === id ? { ...item, completed } : item)),
+                )
+              }
+              onDeleteDeliverable={(id) =>
+                updateField('deliverables', state.deliverables.filter((i) => i.id !== id))
+              }
+              onAddDeliverable={(title) =>
+                updateField('deliverables', [
+                  ...state.deliverables,
+                  { id: `d-${Date.now()}`, title, completed: false, provenance: 'developer_edit' },
+                ])
+              }
+              headerActions={
+                <>
                   {state.share && (
                     <Button type="button" variant="secondary" size="sm" disabled={syncing} onClick={() => void handleSyncResponses()}>
                       {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -1014,103 +1060,47 @@ export function GuestDemoPage() {
                   )}
                   <Button type="button" variant="secondary" size="sm" onClick={() => copyText(buildMarkdown(), 'brief')}>
                     {copiedKey === 'brief' ? <Check className="h-3.5 w-3.5 text-confirmed" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'brief' ? 'Copied!' : 'Copy brief'}
+                    {copiedKey === 'brief' ? 'Copied!' : 'Copy'}
                   </Button>
                   <Button type="button" variant="secondary" size="sm" onClick={exportMarkdown}>
                     <Download className="h-3.5 w-3.5" />
                     Export .md
                   </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4 pt-5">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium">Confirmed Scope</label>
-                  <Textarea className="min-h-[110px]" value={state.briefScope} onChange={(e) => updateField('briefScope', e.target.value)} />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                </>
+              }
+              editContent={
+                <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Budget</label>
-                    <Input value={state.briefBudget} onChange={(e) => updateField('briefBudget', e.target.value)} />
+                    <label className="text-xs font-medium">Confirmed Scope</label>
+                    <Textarea className="min-h-[110px]" value={state.briefScope} onChange={(e) => updateField('briefScope', e.target.value)} />
                   </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Deadline</label>
-                    <Input value={state.briefDeadline} onChange={(e) => updateField('briefDeadline', e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Design Preferences</label>
-                    <Input value={state.briefDesign} placeholder="e.g. Minimalist, clean whitespace" onChange={(e) => updateField('briefDesign', e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium">Responsibilities</label>
-                    <Input value={state.briefResponsibilities} placeholder="e.g. Client provides copy & logo" onChange={(e) => updateField('briefResponsibilities', e.target.value)} />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium">Unresolved Decisions (To be confirmed)</label>
-                  <Textarea className="min-h-[100px]" value={state.briefUnresolved} onChange={(e) => updateField('briefUnresolved', e.target.value)} />
-                </div>
-
-                <div className="space-y-2 rounded-md border border-border bg-background p-4">
-                  <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                    <CheckSquare className="h-4 w-4 text-primary" />
-                    Interactive Deliverables Checklist
-                  </p>
-                  {state.deliverables.map((d) => (
-                    <div key={d.id} className="flex items-center justify-between gap-2 text-sm">
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={d.completed}
-                          onChange={(e) =>
-                            updateField(
-                              'deliverables',
-                              state.deliverables.map((item) =>
-                                item.id === d.id ? { ...item, completed: e.target.checked } : item,
-                              ),
-                            )
-                          }
-                        />
-                        <span className={d.completed ? 'line-through text-muted-foreground' : 'text-foreground'}>
-                          {d.title}
-                        </span>
-                      </label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => updateField('deliverables', state.deliverables.filter((i) => i.id !== d.id))}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Budget</label>
+                      <Input value={state.briefBudget} onChange={(e) => updateField('briefBudget', e.target.value)} />
                     </div>
-                  ))}
-                  <div className="flex gap-2 pt-2">
-                    <Input
-                      placeholder="Add deliverable..."
-                      value={newDeliv}
-                      onChange={(e) => setNewDeliv(e.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        if (!newDeliv.trim()) return
-                        updateField('deliverables', [
-                          ...state.deliverables,
-                          { id: `d-${Date.now()}`, title: newDeliv.trim(), completed: false },
-                        ])
-                        setNewDeliv('')
-                      }}
-                    >
-                      Add
-                    </Button>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Deadline</label>
+                      <Input value={state.briefDeadline} onChange={(e) => updateField('briefDeadline', e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Design Preferences</label>
+                      <Input value={state.briefDesign} placeholder="e.g. Minimalist, clean whitespace" onChange={(e) => updateField('briefDesign', e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium">Responsibilities</label>
+                      <Input value={state.briefResponsibilities} placeholder="e.g. Client provides copy & logo" onChange={(e) => updateField('briefResponsibilities', e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium">Unresolved Decisions (To be confirmed)</label>
+                    <Textarea className="min-h-[100px]" value={state.briefUnresolved} onChange={(e) => updateField('briefUnresolved', e.target.value)} />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              }
+            />
           </div>
         )}
 
