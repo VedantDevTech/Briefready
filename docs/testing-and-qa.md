@@ -88,3 +88,23 @@ Executed against the locally configured `.env` files (without printing or commit
 - **AI-assisted development**: This prototype (monorepo scaffolding, React/TypeScript UI components, FastAPI routes, Pydantic schemas, SQL migrations, custom Python validation rules, and pytest suite) was designed and implemented with AI coding assistance under developer direction.
 - **Open-source libraries reused**: React, Vite, TypeScript, Tailwind CSS, `lucide-react`, `react-router-dom`, `react-hook-form`, `zod`, `@supabase/supabase-js`, `class-variance-authority`, `clsx`, `tailwind-merge`, FastAPI, Pydantic, `pydantic-settings`, Uvicorn, `httpx`, and `pytest`.
 - **Illustrative data**: Only the marketing landing page preview (`frontend/src/lib/illustrative-data.ts`) contains illustrative sample data, explicitly labeled in the UI.
+
+
+## 8. Post-Migration `000007` Live Production Verification
+
+- **Supabase RLS (`guest_demo_questionnaires`, `guest_demo_responses`, `prune_expired_guest_demo_records`)**:
+  - `anon` GET on both tables and POST on RPC → **`401` (`42501 permission denied`)**.
+  - `service_role` GET on both tables → **`200 []`**; RPC → **`200 0`**.
+- **Live Guest Demo & Backend Restart Survival**:
+  - `GET https://briefready-api-vd.azurewebsites.net/api/health` → **`200`** (`Access-Control-Allow-Origin: https://briefready.vedantai.me`).
+  - `POST /api/demo/analyse` (contradictory prompt) → **`200`** (`confirmed: 9`, `conflicts: 4`, `readiness: 37`).
+  - `POST /api/demo/questionnaire` → **`200`** (`questions: 5`, `visual_pref: True`).
+  - `POST /api/demo/questionnaire/share` → **`201`** (`storage_mode: "supabase"`, 24h expiry).
+  - Executed real **`az webapp restart --resource-group briefready-rg --name briefready-api-vd`**.
+  - **Post-restart** `GET /api/demo/q/:token` → **`200`** (`questions: 8`) — link survived restart!
+  - Two independent client submissions (`POST /api/demo/q/:token/submit`) → **`201`**, **`201`**.
+  - Wrong `X-Demo-Owner-Secret` on `/responses` and `/sync-brief` → **`403`**, **`403`**.
+  - Repeated `POST /api/demo/q/:token/sync-brief` → **`200`**, **`200`**, **`idempotent (b1 == b2): True`**, undecided & unanswered items flagged as unresolved.
+  - Temporary QA row cleaned up (`DELETE` → **`204`**).
+- **Live Frontend SPA Routes (`https://briefready.vedantai.me`)**: `/`, `/demo`, `/demo/q/sample`, `/signin`, `/signup`, `/app` all returned **`200`**.
+- **Automated Local Suites**: Backend `pytest -v` → **`46 passed, 1 warning in 2.45s`**; Frontend `tsc --noEmit` & `vite build` → passed.

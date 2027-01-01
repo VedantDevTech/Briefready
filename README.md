@@ -45,7 +45,7 @@ You can evaluate BriefReady's **full developer workspace** and **live Google Gem
    - **Contradictory requirements** — "static brochure site with zero budget" that simultaneously asks for accounts, payments, admin dashboard, and real-time chat.
 3. Click **Analyse Request** to run live Gemini extraction with **EvidenceTrace**, **ScopeGuard**, **ConflictDetect**, **Clarity Priority Engine**, and an auto-generated adaptive questionnaire.
 4. Open **Questionnaires** to preview the generated form (including the **Visual Preference Selector**).
-5. Generate a shareable link (`/demo/q/:token`), open it in a separate tab or device, submit a response with an undecided or skipped field, and watch **Client Responses** and **Project Brief** reconcile automatically without duplicating requirements. *(Requires Supabase migration `000007` to be applied in production; see [Known Limitations](#22-known-limitations-and-future-roadmap).)*
+5. Generate a shareable link (`/demo/q/:token`), open it in a separate tab or device, submit a response with an undecided or skipped field, and watch **Client Responses** and **Project Brief** reconcile automatically without duplicating requirements. *(Persisted in Supabase via migration `000007` — survives backend restarts and works across devices.)*
 6. Edit the brief, toggle items in the deliverables checklist, and click **Copy brief** or **Export .md**.
 
 > **Direct Links:** Live App: [briefready.vedantai.me](https://briefready.vedantai.me) · Guest Demo: [briefready.vedantai.me/demo](https://briefready.vedantai.me/demo) · API Health: [briefready-api-vd.azurewebsites.net/api/health](https://briefready-api-vd.azurewebsites.net/api/health)
@@ -290,7 +290,7 @@ flowchart LR
 | **Collaboration & Briefs** | Automatic server-side brief reconciliation (`brief_sync.py`), editable brief, deliverables checklist, Copy & Markdown export | Implemented & Verified |
 | **Scope Governance** | Expiring brief review link, client approval, immutable **ScopeLock** (HTTP `409` + RLS), **ScopeDiff** comparison | Implemented & Verified |
 | **Realtime & Notifications** | Supabase Realtime subscriptions, in-app notifications, modular Resend / Brevo email service | Implemented (Resend sandbox limited) |
-| **Guest Demo Mode** | Unified dashboard shell (`/demo`), 4 sample requests, live Gemini, auto-sync, `.md` export, Supabase persistence | Code deployed; migration `000007` pending SQL run |
+| **Guest Demo Mode** | Unified dashboard shell (`/demo`), 4 sample requests, live Gemini, auto-sync, `.md` export, Supabase persistence | **Implemented & Verified Live** |
 | **Exports & Tooling** | PDF brief export, drag-and-drop conditional rule builder, Redis rate limiting | Planned |
 
 <div align="right"><a href="#top">↑ Back to Top</a></div>
@@ -488,7 +488,7 @@ See [`docs/testing-and-qa.md`](docs/testing-and-qa.md) for the complete QA histo
 | **Frontend** | Azure Static Web Apps `Free` (`briefready-web`) | East Asia | [https://briefready.vedantai.me](https://briefready.vedantai.me) (default: `kind-cliff-0e3ccf800.3.azurestaticapps.net`) |
 | **Backend** | Azure App Service Linux `F1 Free` (`briefready-api-vd`) | India South Central | [https://briefready-api-vd.azurewebsites.net](https://briefready-api-vd.azurewebsites.net) (moved from East Asia to resolve Gemini regional restriction) |
 | **Custom Domain** | Namecheap Advanced DNS (`CNAME`) | Global | Free managed HTTPS certificate issued & active |
-| **Database & Auth** | Supabase Free Project | Managed | Migrations `000001`–`000006` applied; `000007` pending SQL Editor execution |
+| **Database & Auth** | Supabase Free Project | Managed | **All 7 migrations (`000001`–`000007`) applied & RLS verified live** |
 | **CI/CD Workflows** | `.github/workflows/azure-static-web-apps.yml` & `azure-app-service-backend.yml` | GitHub Actions | Workflow files committed; **manual GitHub Secrets setup required** for automatic push deploys |
 
 <div align="right"><a href="#top">↑ Back to Top</a></div>
@@ -542,12 +542,11 @@ Open `http://localhost:5173` (landing page), `http://localhost:5173/demo` (guest
 ## 22. Known Limitations and Future Roadmap
 
 ### Honest Known Limitations
-1. **Supabase migration `000007` pending execution:** Until [`supabase/migrations/20270101000007_guest_demo_sessions.sql`](supabase/migrations/20270101000007_guest_demo_sessions.sql) is run in the Supabase SQL Editor, `POST /api/demo/questionnaire/share` returns HTTP `503` truthfully rather than falling back to fragile in-memory storage.
-2. **Azure F1 free-tier cold starts:** The Linux F1 App Service sleeps after inactivity; the frontend runs a background `/api/health` warm-up request, and optional 5-minute UptimeRobot monitoring is recommended.
-3. **Resend sandbox sender restriction:** `onboarding@resend.dev` can only deliver emails to the Resend account owner's email until a custom sending domain is verified.
-4. **GitHub Actions secrets:** Workflow YAML files are configured in `.github/workflows/`, but repository secrets (`AZURE_STATIC_WEB_APPS_API_TOKEN`, `AZURE_WEBAPP_PUBLISH_PROFILE`, `VITE_*`) must be populated in GitHub Settings for automated push deployments; current deployments were executed via Azure CLI / SWA CLI.
-5. **Single-worker rate limiter:** `SlidingWindowRateLimiter` operates in memory per worker; multi-replica production scaling should move to Redis.
-6. **Frontend bundle advisory:** Vite emits a chunk-size advisory on the main bundle (`~498 kB` minified).
+1. **Azure F1 free-tier cold starts:** The Linux F1 App Service sleeps after inactivity; the frontend runs a background `/api/health` warm-up request, and optional 5-minute UptimeRobot monitoring is recommended.
+2. **Resend sandbox sender restriction:** `onboarding@resend.dev` can only deliver emails to the Resend account owner's email until a custom sending domain is verified.
+3. **GitHub Actions secrets:** Workflow YAML files are configured in `.github/workflows/`, but repository secrets (`AZURE_STATIC_WEB_APPS_API_TOKEN`, `AZURE_WEBAPP_PUBLISH_PROFILE`, `VITE_*`) must be populated in GitHub Settings for automated push deployments; current deployments were executed via Azure CLI / SWA CLI.
+4. **Single-worker rate limiter:** `SlidingWindowRateLimiter` operates in memory per worker; multi-replica production scaling should move to Redis.
+5. **Frontend bundle advisory:** Vite emits a chunk-size advisory on the main bundle (`~498 kB` minified).
 
 ### Future Roadmap
 
