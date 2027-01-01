@@ -11,16 +11,21 @@ import {
   Loader2,
   Mail,
   Send,
+  Sparkles,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { QuestionnaireRenderer } from '@/components/questionnaire/QuestionnaireRenderer'
 import {
+  analyseAndGeneratePublicIntake,
+  completePublicAiIntake,
   fetchPublicPortalProfile,
   submitPublicEnquiry,
   type ContactMethod,
+  type PublicAiIntakeGenerated,
   type PublicPortalProfile,
 } from '@/services/profiles'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -30,9 +35,6 @@ const enquirySchema = z.object({
   client_email: z.string().email('Enter a valid email address'),
   project_title: z.string().min(3, 'Enter a short project title').max(160),
   project_description: z.string().min(20, 'Please describe your project (min 20 characters)').max(15000),
-  budget_range: z.string().max(120).default(''),
-  timeline: z.string().max(120).default(''),
-  reference_url: z.string().url('Enter a valid URL').or(z.literal('')).default(''),
   website: z.string().default(''),
 })
 
@@ -56,14 +58,24 @@ export function PublicDeveloperProfilePage() {
   const [profile, setProfile] = useState<PublicPortalProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
   const [showEnquiryForm, setShowEnquiryForm] = useState(false)
-  const [submitError, setSubmitError] = useState<string | null>(null)
-  const [submittedEnquiryId, setSubmittedEnquiryId] = useState<string | null>(null)
+  const [intakeStep, setIntakeStep] = useState<'describe' | 'questionnaire' | 'done'>('describe')
+  const [formSnapshot, setFormSnapshot] = useState<EnquiryFormValues | null>(null)
+  const [idempotencyKey] = useState(() => `intake-${crypto.randomUUID()}`)
+  const [generated, setGenerated] = useState<PublicAiIntakeGenerated | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
+  const [submittingFinal, setSubmittingFinal] = useState(false)
+  const [doneResult, setDoneResult] = useState<{
+    emailStatus?: string
+    emailDetail?: string
+    duplicate?: boolean
+  } | null>(null)
 
   const {
     register,
     handleSubmit,
-    reset,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<EnquiryFormValues>({
     resolver: zodResolver(enquirySchema),
@@ -95,23 +107,85 @@ export function PublicDeveloperProfilePage() {
     }
   }, [slug])
 
-  const onSubmitEnquiry = async (values: EnquiryFormValues) => {
-    setSubmitError(null)
+  const handleGenerateQuestionnaire = async (values: EnquiryFormValues) => {
+    setAiError(null)
+    setFormSnapshot(values)
     try {
-      const resp = await submitPublicEnquiry(slug, {
+      const result = await analyseAndGeneratePublicIntake(slug, {
+        project_title: values.project_title,
+        project_description: values.project_description,
+        include_visual_preferences: true,
+        website: values.website,
+      })
+      setGenerated(result)
+      setIntakeStep('questionnaire')
+    } catch (err: unknown) {
+      setAiError(err instanceof Error ? err.message : 'Unable to generate questionnaire right now.')
+    }
+  }
+
+  const handleDirectFallbackSubmit = async () => {
+    const values = getValues()
+    if (!values.client_name || !values.client_email || !values.project_title || values.project_description.length < 20) {
+      setAiError('Please fill in your name, email, title, and at least 20 characters describing your project.')
+      return
+    }
+    setAiError(null)
+    setSubmittingFinal(true)
+    try {
+      await submitPublicEnquiry(slug, {
         client_name: values.client_name,
         client_email: values.client_email,
         project_title: values.project_title,
         project_description: values.project_description,
-        budget_range: values.budget_range,
-        timeline: values.timeline,
-        reference_urls: values.reference_url ? [values.reference_url] : [],
         website: values.website,
       })
-      setSubmittedEnquiryId(resp.enquiry_id)
-      reset()
+      setDoneResult({ emailStatus: 'not_configured' })
+      setIntakeStep('done')
     } catch (err: unknown) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to submit enquiry.')
+      setAiError(err instanceof Error ? err.message : 'Failed to submit enquiry.')
+    } finally {
+      setSubmittingFinal(false)
+    }
+  }
+
+  const handleCompleteIntake = async (data: {
+    respondent_name: string
+    respondent_email: string
+    answers: Record<string, unknown>
+    skipped_question_ids: string[]
+    unanswered_question_ids: string[]
+  }) => {
+    if (!generated || !formSnapshot) return
+    setAiError(null)
+    setSubmittingFinal(true)
+    try {
+      const resp = await completePublicAiIntake(slug, {
+        idempotency_key: idempotencyKey,
+        client_name: formSnapshot.client_name,
+        client_email: formSnapshot.client_email,
+        project_title: formSnapshot.project_title,
+        original_message: formSnapshot.project_description,
+        readiness_score: generated.readiness_score,
+        findings: generated.findings,
+        questionnaire_title: generated.questionnaire.title,
+        questionnaire_description: generated.questionnaire.description,
+        questions: generated.questionnaire.questions,
+        answers: data.answers,
+        skipped_question_ids: data.skipped_question_ids,
+        unanswered_question_ids: data.unanswered_question_ids,
+        website: formSnapshot.website,
+      })
+      setDoneResult({
+        emailStatus: resp.email_delivery?.status,
+        emailDetail: resp.email_delivery?.detail,
+        duplicate: resp.duplicate,
+      })
+      setIntakeStep('done')
+    } catch (err: unknown) {
+      setAiError(err instanceof Error ? err.message : 'Failed to submit your clarified requirements.')
+    } finally {
+      setSubmittingFinal(false)
     }
   }
 
@@ -169,10 +243,9 @@ export function PublicDeveloperProfilePage() {
             <p className="text-sm leading-relaxed text-muted-foreground">{profile.bio}</p>
           )}
 
-          {/* Primary actions */}
           <div className="flex flex-wrap gap-3 pt-1">
             <Button type="button" onClick={() => setShowEnquiryForm(true)}>
-              <Send className="h-4 w-4" aria-hidden="true" />
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
               Submit Project Requirements
             </Button>
             {primaryContact && (
@@ -197,9 +270,7 @@ export function PublicDeveloperProfilePage() {
               </h2>
               <div className="flex flex-wrap gap-2">
                 {profile.services.map((service) => (
-                  <Badge key={service} variant="primary">
-                    {service}
-                  </Badge>
+                  <Badge key={service} variant="primary">{service}</Badge>
                 ))}
               </div>
             </div>
@@ -212,9 +283,7 @@ export function PublicDeveloperProfilePage() {
               </h2>
               <div className="flex flex-wrap gap-2">
                 {profile.specialties.map((skill) => (
-                  <Badge key={skill} variant="neutral">
-                    {skill}
-                  </Badge>
+                  <Badge key={skill} variant="neutral">{skill}</Badge>
                 ))}
               </div>
             </div>
@@ -250,121 +319,124 @@ export function PublicDeveloperProfilePage() {
         </CardContent>
       </Card>
 
-      {/* No-registration client enquiry form */}
       {showEnquiryForm && (
         <Card className="shadow-card">
           <CardHeader>
-            <CardTitle className="text-base">Submit Project Requirements</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">
+                {intakeStep === 'describe'
+                  ? 'Step 1 of 2 — Describe Your Project'
+                  : intakeStep === 'questionnaire'
+                    ? 'Step 2 of 2 — Personalised Clarification Questions'
+                    : 'Project Requirements Submitted'}
+              </CardTitle>
+              {generated && intakeStep === 'questionnaire' && (
+                <Badge variant="primary">Readiness: {generated.readiness_score}/100</Badge>
+              )}
+            </div>
             <CardDescription>
-              No registration required. Your enquiry goes directly to {profile.display_name}&apos;s
-              BriefReady workspace.
+              {intakeStep === 'describe'
+                ? `No registration required. Share your idea and BriefReady will generate tailored follow-up questions for ${profile.display_name}.`
+                : intakeStep === 'questionnaire'
+                  ? generated?.questionnaire.description || 'Answer what you know — undecided items stay marked "To be confirmed".'
+                  : `Your project details and answers have been saved securely to ${profile.display_name}'s workspace.`}
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            {submittedEnquiryId ? (
-              <div className="flex flex-col items-center py-8 text-center">
-                <CheckCircle2 className="mb-3 h-10 w-10 text-confirmed" aria-hidden="true" />
-                <p className="text-base font-semibold text-foreground">Enquiry received</p>
-                <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                  Thank you! {profile.display_name} has received your project details and can follow
-                  up with a personalised clarification questionnaire.
-                </p>
+
+          <CardContent className="space-y-4">
+            {aiError && (
+              <div role="alert" className="flex items-start gap-2 rounded-sm border border-missing-border bg-missing-bg px-3 py-2.5 text-xs text-missing-foreground">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{aiError}</span>
               </div>
-            ) : (
-              <form className="space-y-4" onSubmit={handleSubmit(onSubmitEnquiry)} noValidate>
-                {submitError && (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-sm border border-missing-border bg-missing-bg px-3 py-2.5 text-xs text-missing-foreground"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{submitError}</span>
-                  </div>
-                )}
+            )}
 
-                {/* Honeypot anti-spam field */}
-                <input
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  className="hidden"
-                  aria-hidden="true"
-                  {...register('website')}
-                />
-
+            {intakeStep === 'describe' && (
+              <form className="space-y-4" onSubmit={handleSubmit(handleGenerateQuestionnaire)} noValidate>
+                <input type="text" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" {...register('website')} />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-foreground">Your name *</label>
                     <Input placeholder="Jordan Lee" {...register('client_name')} />
-                    {errors.client_name && (
-                      <p className="text-xs text-missing-foreground">{errors.client_name.message}</p>
-                    )}
+                    {errors.client_name && <p className="text-xs text-missing-foreground">{errors.client_name.message}</p>}
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-foreground">Your email *</label>
                     <Input type="email" placeholder="jordan@company.com" {...register('client_email')} />
-                    {errors.client_email && (
-                      <p className="text-xs text-missing-foreground">{errors.client_email.message}</p>
-                    )}
+                    {errors.client_email && <p className="text-xs text-missing-foreground">{errors.client_email.message}</p>}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-foreground">Project title *</label>
                   <Input placeholder="e.g. Clinic Appointment Website" {...register('project_title')} />
-                  {errors.project_title && (
-                    <p className="text-xs text-missing-foreground">{errors.project_title.message}</p>
-                  )}
+                  {errors.project_title && <p className="text-xs text-missing-foreground">{errors.project_title.message}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">
-                    Describe your project requirements *
-                  </label>
+                  <label className="text-xs font-medium text-foreground">Describe your project idea *</label>
                   <Textarea
                     className="min-h-[140px]"
-                    placeholder="What problem are you solving, what key features do you need, and who are your users?"
+                    placeholder="What problem are you solving, key features, rough goals, or constraints? It's okay if details are still incomplete."
                     {...register('project_description')}
                   />
-                  {errors.project_description && (
-                    <p className="text-xs text-missing-foreground">{errors.project_description.message}</p>
-                  )}
+                  {errors.project_description && <p className="text-xs text-missing-foreground">{errors.project_description.message}</p>}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-foreground">Budget (optional)</label>
-                    <Input placeholder="e.g. $5,000 – $8,000" {...register('budget_range')} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-foreground">Timeline (optional)</label>
-                    <Input placeholder="e.g. 6 weeks" {...register('timeline')} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-foreground">Reference link (optional)</label>
-                    <Input placeholder="https://example.com" {...register('reference_url')} />
-                    {errors.reference_url && (
-                      <p className="text-xs text-missing-foreground">{errors.reference_url.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex justify-end border-t border-border pt-4">
-                  <Button type="submit" disabled={isSubmitting}>
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+                  <Button type="button" variant="secondary" disabled={isSubmitting || submittingFinal} onClick={handleDirectFallbackSubmit}>
+                    <Send className="h-3.5 w-3.5" />
+                    Send directly without AI
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting || submittingFinal}>
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Submitting…
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Analysing &amp; generating questions…
                       </>
                     ) : (
                       <>
-                        <Send className="h-4 w-4" aria-hidden="true" />
-                        Send Enquiry
+                        <Sparkles className="h-4 w-4" />
+                        Generate Personalised Questionnaire
                       </>
                     )}
                   </Button>
                 </div>
               </form>
+            )}
+
+            {intakeStep === 'questionnaire' && generated && (
+              <div className="space-y-4">
+                <p className="rounded-sm border border-border bg-background px-3 py-2 text-[11px] text-muted-foreground">
+                  {generated.readiness_disclaimer}
+                </p>
+                <QuestionnaireRenderer
+                  questions={generated.questionnaire.questions}
+                  previewMode={false}
+                  submitting={submittingFinal}
+                  onSubmit={handleCompleteIntake}
+                />
+              </div>
+            )}
+
+            {intakeStep === 'done' && (
+              <div className="flex flex-col items-center py-8 text-center">
+                <CheckCircle2 className="mb-3 h-10 w-10 text-confirmed" />
+                <p className="text-base font-semibold text-foreground">
+                  {doneResult?.duplicate ? 'Submission already received' : 'Enquiry & answers received'}
+                </p>
+                <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                  Thank you! {profile.display_name} now has your project enquiry, structured
+                  clarifications, and a synced draft brief. Unanswered items remain marked To be
+                  confirmed.
+                </p>
+                {doneResult?.emailStatus && (
+                  <p className="mt-3 rounded-sm border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground">
+                    Email confirmation status: <strong>{doneResult.emailStatus}</strong>
+                    {doneResult.emailDetail ? ` — ${doneResult.emailDetail}` : ''}
+                  </p>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>

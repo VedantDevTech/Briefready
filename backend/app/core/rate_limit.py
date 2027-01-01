@@ -1,4 +1,4 @@
-"""Lightweight sliding-window in-memory rate limiter for public intake endpoints."""
+"""Lightweight sliding-window in-memory rate limiters for public intake & AI endpoints."""
 
 from __future__ import annotations
 
@@ -34,3 +34,5 @@ class SlidingWindowRateLimiter:
 
 
 public_enquiry_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+# Stricter rate limit for unauthenticated Gemini-powered endpoints
+public_ai_limiter = SlidingWindowRateLimiter(max_requests=3, window_seconds=300)

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import type { QuestionnaireQuestionSchema } from '@/types/questionnaire'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8000/api'
 
@@ -154,4 +155,97 @@ export async function submitPublicEnquiry(
     throw new Error(msg)
   }
   return (await response.json()) as { enquiry_id: string; message: string }
+}
+
+export interface PublicAiIntakeGenerated {
+  detected_language: string
+  project_category: string
+  project_objective: string
+  readiness_score: number
+  critical_blockers_count: number
+  readiness_disclaimer: string
+  findings: Record<string, unknown>[]
+  questionnaire: {
+    title: string
+    description: string
+    questions: QuestionnaireQuestionSchema[]
+  }
+}
+
+export async function analyseAndGeneratePublicIntake(
+  username: string,
+  payload: {
+    project_title: string
+    project_description: string
+    include_visual_preferences?: boolean
+    website?: string
+  },
+): Promise<PublicAiIntakeGenerated> {
+  const response = await fetch(
+    `${API_BASE_URL}/public/p/${encodeURIComponent(username.trim().toLowerCase())}/analyse-and-generate`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  )
+  if (!response.ok) {
+    let msg = `Unable to generate questionnaire (status ${response.status}).`
+    try {
+      const err = (await response.json()) as { detail?: string }
+      if (err.detail) msg = err.detail
+    } catch {
+      // Keep fallback
+    }
+    throw new Error(msg)
+  }
+  return (await response.json()) as PublicAiIntakeGenerated
+}
+
+export async function completePublicAiIntake(
+  username: string,
+  payload: {
+    idempotency_key: string
+    client_name: string
+    client_email: string
+    project_title: string
+    original_message: string
+    readiness_score: number
+    findings: Record<string, unknown>[]
+    questionnaire_title: string
+    questionnaire_description: string
+    questions: QuestionnaireQuestionSchema[]
+    answers: Record<string, unknown>
+    skipped_question_ids: string[]
+    unanswered_question_ids: string[]
+    website?: string
+  },
+): Promise<{
+  project_id: string
+  duplicate?: boolean
+  email_delivery?: { status: string; provider: string; detail: string }
+}> {
+  const response = await fetch(
+    `${API_BASE_URL}/public/p/${encodeURIComponent(username.trim().toLowerCase())}/complete-intake`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  )
+  if (!response.ok) {
+    let msg = `Unable to complete intake (status ${response.status}).`
+    try {
+      const err = (await response.json()) as { detail?: string }
+      if (err.detail) msg = err.detail
+    } catch {
+      // Keep fallback
+    }
+    throw new Error(msg)
+  }
+  return (await response.json()) as {
+    project_id: string
+    duplicate?: boolean
+    email_delivery?: { status: string; provider: string; detail: string }
+  }
 }
