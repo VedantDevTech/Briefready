@@ -129,7 +129,7 @@ export function LandingPage() {
                 to="/signup"
                 className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
               >
-                Get Started Free
+                Get Started
               </Link>
               <a
                 href="#how-it-works"
@@ -325,17 +325,17 @@ export function LandingPage() {
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
-                to="/app"
+                to="/signup"
                 className={buttonVariants({ variant: 'default', size: 'lg' })}
               >
-                Open Workspace
+                Get Started
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
-                to="/signup"
+                to="/demo"
                 className={buttonVariants({ variant: 'secondary', size: 'lg' })}
               >
-                Get started
+                Try Live Demo
               </Link>
             </div>
           </div>

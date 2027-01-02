@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,11 +20,10 @@ const signUpSchema = z.object({
 type SignUpValues = z.infer<typeof signUpSchema>
 
 export function SignUpPage() {
-  useDocumentTitle('Get started')
+  useDocumentTitle('Create account')
   const { user, configured, signUp } = useAuth()
   const navigate = useNavigate()
   const [serverError, setServerError] = useState<string | null>(null)
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
 
   const {
     register,
@@ -50,7 +49,7 @@ export function SignUpPage() {
       return
     }
     if (needsEmailConfirmation) {
-      setConfirmationEmail(values.email)
+      navigate('/signin', { replace: true })
       return
     }
     navigate('/app', { replace: true })
@@ -71,19 +70,6 @@ export function SignUpPage() {
             title="Supabase environment variables missing"
             description="Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in frontend/.env to enable real registration."
           />
-        )}
-
-        {confirmationEmail && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-sm border border-confirmed-border bg-confirmed-bg px-3 py-2.5 text-xs text-confirmed-foreground"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Account created. Check <strong>{confirmationEmail}</strong> for a confirmation link
-              before signing in.
-            </span>
-          </div>
         )}
 
         {serverError && (

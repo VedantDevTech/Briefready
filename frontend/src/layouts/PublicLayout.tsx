@@ -43,7 +43,7 @@ export function PublicLayout() {
               Sign in
             </Link>
             <Link to="/signup" className={buttonVariants({ variant: 'default', size: 'sm' })}>
-              Get started
+              Get Started
             </Link>
           </div>
 
@@ -84,7 +84,7 @@ export function PublicLayout() {
                   className={buttonVariants({ variant: 'default' })}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  Get started
+                  Get Started
                 </Link>
               </div>
             </nav>
