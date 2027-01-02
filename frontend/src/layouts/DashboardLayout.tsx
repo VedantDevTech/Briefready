@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Lock,
@@ -11,6 +11,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { DashboardSkeleton } from '@/components/PageSkeletons'
+import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
@@ -279,7 +281,11 @@ export function WorkspaceShell({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl">
+            <RouteErrorBoundary>
+              <Suspense fallback={<DashboardSkeleton />}>{children}</Suspense>
+            </RouteErrorBoundary>
+          </div>
         </main>
       </div>
     </div>

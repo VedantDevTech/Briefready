@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
 
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { AuthPageSkeleton } from '@/components/PageSkeletons'
+import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
+import { prefetchEntryPages } from '@/lib/prefetch'
 import { warmupBackendInBackground } from '@/lib/warmup'
 
 import { PublicLayout } from '@/layouts/PublicLayout'
@@ -35,14 +37,7 @@ const GuestQuestionnairePage = lazy(() => import('@/pages/GuestQuestionnairePage
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function RouteFallback() {
-  return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-        <span>Loading…</span>
-      </div>
-    </div>
-  )
+  return <AuthPageSkeleton />
 }
 
 function LegacyProfileRedirect() {
@@ -53,12 +48,14 @@ function LegacyProfileRedirect() {
 export default function App() {
   useEffect(() => {
     warmupBackendInBackground()
+    prefetchEntryPages()
   }, [])
 
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Suspense fallback={<RouteFallback />}>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
           <Routes>
             {/* Public marketing landing page */}
             <Route element={<PublicLayout />}>
@@ -110,7 +107,8 @@ export default function App() {
 
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </RouteErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   )

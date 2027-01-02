@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
+import { prefetchWorkspacePages } from '@/lib/prefetch'
 
 interface AuthResult {
   error: string | null
@@ -69,7 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { error: error.message }
-    if (data.session) setSession(data.session)
+    if (data.session) {
+      setSession(data.session)
+      prefetchWorkspacePages()
+    }
     return { error: null }
   }, [])
 
@@ -92,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) return { error: error.message }
       if (data.session) {
         setSession(data.session)
+        prefetchWorkspacePages()
         // Best-effort sync of display_name to the developer's profile row
         try {
           await supabase
