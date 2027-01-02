@@ -37,7 +37,7 @@ export function PublicLayout() {
 
           <div className="hidden items-center gap-3 md:flex">
             <Link
-              to="/signin"
+              to="/signup"
               className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'text-sm')}
             >
               Sign in
@@ -73,7 +73,7 @@ export function PublicLayout() {
               ))}
               <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
                 <Link
-                  to="/signin"
+                  to="/signup"
                   className={buttonVariants({ variant: 'secondary' })}
                   onClick={() => setMobileMenuOpen(false)}
                 >
