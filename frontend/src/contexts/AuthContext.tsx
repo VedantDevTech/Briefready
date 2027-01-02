@@ -81,16 +81,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             'Supabase Auth is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in frontend/.env.',
         }
       }
+      const cleanName = fullName.trim()
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: { full_name: fullName.trim() },
+          data: { full_name: cleanName, display_name: cleanName },
         },
       })
       if (error) return { error: error.message }
       if (data.session) {
         setSession(data.session)
+        // Best-effort sync of display_name to the developer's profile row
+        try {
+          await supabase
+            .from('profiles')
+            .update({ full_name: cleanName })
+            .eq('id', data.session.user.id)
+        } catch {
+          // Non-blocking: DB trigger also populates profile metadata
+        }
         return { error: null, needsEmailConfirmation: false }
       }
       return {

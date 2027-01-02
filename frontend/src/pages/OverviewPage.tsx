@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { useAuth } from '@/contexts/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { fetchApiHealth } from '@/services/api'
 import {
@@ -36,6 +37,12 @@ const STATUS_LABELS: Record<ProjectWorkflowStatus, string> = {
 
 export function OverviewPage() {
   useDocumentTitle('Overview')
+  const { user } = useAuth()
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    (user?.user_metadata?.display_name as string | undefined)?.trim() ||
+    ''
+  const welcomeTitle = displayName ? `Welcome, ${displayName}` : 'Overview'
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [recentProjects, setRecentProjects] = useState<ProjectRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -84,7 +91,7 @@ export function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
+        title={welcomeTitle}
         description="Live summary of your BriefReady projects, responses, and scope readiness."
         actions={
           <Link to="/app/projects" className={buttonVariants({ variant: 'default', size: 'sm' })}>
